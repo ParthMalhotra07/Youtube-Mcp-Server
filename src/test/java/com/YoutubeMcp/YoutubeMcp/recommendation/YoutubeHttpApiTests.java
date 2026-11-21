@@ -32,11 +32,13 @@ class YoutubeHttpApiTests {
     void mapsErrorsWithoutLeakingGoogleResponseMessages() {
         check(403, "quotaExceeded", RecommendationException.Code.QUOTA_EXCEEDED);
         check(403, "youtubeSignupRequired", RecommendationException.Code.NO_YOUTUBE_CHANNEL);
+        check(401, "youtubeSignupRequired", RecommendationException.Code.NO_YOUTUBE_CHANNEL);
         check(403, "insufficientPermissions", RecommendationException.Code.AUTH_REQUIRED);
         check(401, "authError", RecommendationException.Code.AUTH_REQUIRED);
         check(429, "rateLimitExceeded", RecommendationException.Code.RATE_LIMITED);
         check(403, "forbidden", RecommendationException.Code.SOURCE_INACCESSIBLE);
         check(404, "playlistNotFound", RecommendationException.Code.SOURCE_INACCESSIBLE);
+        check(400, "playlistOperationUnsupported", RecommendationException.Code.SOURCE_INACCESSIBLE);
         check(503, "backendError", RecommendationException.Code.UPSTREAM_UNAVAILABLE);
     }
 

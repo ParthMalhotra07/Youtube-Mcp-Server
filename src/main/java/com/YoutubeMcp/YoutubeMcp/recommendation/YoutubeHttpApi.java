@@ -56,17 +56,19 @@ public final class YoutubeHttpApi implements YoutubeApi {
             }
         }
         var code = RecommendationException.Code.API_ERROR;
-        if (status == 401 || reasons.contains("insufficientPermissions") || reasons.contains("authError")) {
-            code = RecommendationException.Code.AUTH_REQUIRED;
-        } else if (reasons.contains("youtubeSignupRequired")) {
+        // Google also returns youtubeSignupRequired with HTTP 401: reason takes precedence.
+        if (reasons.contains("youtubeSignupRequired")) {
             code = RecommendationException.Code.NO_YOUTUBE_CHANNEL;
+        } else if (status == 401 || reasons.contains("insufficientPermissions") || reasons.contains("authError")) {
+            code = RecommendationException.Code.AUTH_REQUIRED;
         } else if (reasons.contains("quotaExceeded") || reasons.contains("dailyLimitExceeded")) {
             code = RecommendationException.Code.QUOTA_EXCEEDED;
         } else if (status == 429 || reasons.contains("rateLimitExceeded") || reasons.contains("userRateLimitExceeded")) {
             code = RecommendationException.Code.RATE_LIMITED;
         } else if (status >= 500) {
             code = RecommendationException.Code.UPSTREAM_UNAVAILABLE;
-        } else if (status == 404 || (status == 403 && (reasons.contains("forbidden")
+        } else if (status == 404 || reasons.contains("playlistOperationUnsupported")
+                || (status == 403 && (reasons.contains("forbidden") || reasons.contains("watchLaterNotAccessible")
                 || reasons.contains("playlistItemsNotAccessible") || reasons.contains("subscriptionForbidden")))) {
             code = RecommendationException.Code.SOURCE_INACCESSIBLE;
         }
