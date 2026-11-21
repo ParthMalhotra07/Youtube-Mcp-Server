@@ -29,6 +29,17 @@ class YoutubeOAuthConfigurationTests {
     @Autowired ClientRegistrationRepository registrations;
     @Autowired OAuth2AuthorizedClientService clients;
     @Autowired YoutubeAccountReader reader;
+    @Autowired org.springframework.security.web.authentication.AuthenticationSuccessHandler loginSuccessHandler;
+
+    @Test
+    void successfulLoginShowsVisibleConfirmationWithoutAccountDetails() throws Exception {
+        var response = new org.springframework.mock.web.MockHttpServletResponse();
+        loginSuccessHandler.onAuthenticationSuccess(new org.springframework.mock.web.MockHttpServletRequest(), response, null);
+        assertEquals(200, response.getStatus());
+        assertEquals("no-store", response.getHeader("Cache-Control"));
+        assertEquals("text/plain;charset=UTF-8", response.getContentType());
+        assertEquals("Google account connected. You can close this tab.", response.getContentAsString());
+    }
 
     @Test
     void startsConsentWithReadonlyScopeAndOfflineAccess() throws Exception {

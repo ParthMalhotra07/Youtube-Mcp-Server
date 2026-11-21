@@ -51,7 +51,7 @@ bodies containing account data in user-facing errors.
 4. Run `.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=youtube` on Windows
    (`./mvnw spring-boot:run -Dspring-boot.run.profiles=youtube` on Unix).
 5. Open `http://localhost:8080/oauth2/authorization/google` in a browser and consent.
-   Successful login returns HTTP 204. The profile requests `openid` for account
+   Successful login displays a plain-text confirmation. The profile requests `openid` for account
    identity and `youtube.readonly` for reads; offline consent allows refresh.
 6. The reader bean is ready for a service running under that authenticated Spring
    Security context. A separate terminal or MCP client does not inherit a browser's

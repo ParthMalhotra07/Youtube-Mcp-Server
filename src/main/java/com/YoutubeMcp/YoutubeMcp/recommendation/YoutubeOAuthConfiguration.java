@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 
 /** Opt-in until the team supplies Google OAuth client credentials. */
 @Configuration
@@ -39,8 +40,19 @@ public class YoutubeOAuthConfiguration {
     }
 
     @Bean
+    AuthenticationSuccessHandler youtubeLoginSuccessHandler() {
+        return (request, response, authentication) -> {
+            response.setStatus(200);
+            response.setContentType("text/plain;charset=UTF-8");
+            response.setHeader("Cache-Control", "no-store");
+            response.getWriter().write("Google account connected. You can close this tab.");
+        };
+    }
+
+    @Bean
     SecurityFilterChain youtubeSecurity(HttpSecurity http, ClientRegistrationRepository registrations,
-                                        OAuth2AuthorizedClientService clients) throws Exception {
+                                        OAuth2AuthorizedClientService clients,
+                                        AuthenticationSuccessHandler youtubeLoginSuccessHandler) throws Exception {
         var resolver = new DefaultOAuth2AuthorizationRequestResolver(registrations, "/oauth2/authorization");
         resolver.setAuthorizationRequestCustomizer(builder -> builder.additionalParameters(params -> {
             params.put("access_type", "offline");
@@ -51,7 +63,7 @@ public class YoutubeOAuthConfiguration {
             .requestCache(cache -> cache.disable())
             .oauth2Login(login -> login.authorizedClientService(clients)
                 .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(resolver))
-                .successHandler((request, response, authentication) -> response.setStatus(204))
+                .successHandler(youtubeLoginSuccessHandler)
                 .failureHandler((request, response, exception) -> response.sendError(401, "Google consent failed. Reconnect.")))
             .logout(logout -> logout.addLogoutHandler((request, response, authentication) -> {
                 if (authentication instanceof OAuth2AuthenticationToken oauth) {
