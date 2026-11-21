@@ -30,6 +30,32 @@ class YoutubeOAuthConfigurationTests {
     @Autowired OAuth2AuthorizedClientService clients;
     @Autowired YoutubeAccountReader reader;
     @Autowired org.springframework.security.web.authentication.AuthenticationSuccessHandler loginSuccessHandler;
+    @Autowired org.springframework.security.web.authentication.AuthenticationFailureHandler loginFailureHandler;
+
+    @Test
+    void callbackWithoutSavedSessionShowsErrorInsteadOfRestartingLogin() throws Exception {
+        var response = mvc.perform(get("/login/oauth2/code/google")
+                .param("code", "synthetic-code").param("state", "missing-session"))
+                .andExpect(status().isUnauthorized()).andReturn().getResponse();
+        assertNull(response.getRedirectedUrl());
+        assertNull(response.getErrorMessage()); // No servlet /error dispatch.
+        assertTrue(response.getContentAsString().contains("session was lost or expired"));
+        assertEquals("no-store", response.getHeader("Cache-Control"));
+    }
+
+    @Test
+    void tokenExchangeFailureShowsSafeAdviceWithoutUpstreamDetails() throws Exception {
+        var response = new org.springframework.mock.web.MockHttpServletResponse();
+        var error = new org.springframework.security.oauth2.core.OAuth2Error("invalid_token_response",
+                "sensitive-provider-details", "https://untrusted.example");
+        loginFailureHandler.onAuthenticationFailure(new org.springframework.mock.web.MockHttpServletRequest(), response,
+                new org.springframework.security.oauth2.core.OAuth2AuthenticationException(error));
+        assertEquals(401, response.getStatus());
+        assertNull(response.getErrorMessage());
+        assertTrue(response.getContentAsString().contains("same Web application client"));
+        assertFalse(response.getContentAsString().contains("sensitive-provider-details"));
+        assertFalse(response.getContentAsString().contains("untrusted.example"));
+    }
 
     @Test
     void successfulLoginShowsVisibleConfirmationWithoutAccountDetails() throws Exception {
