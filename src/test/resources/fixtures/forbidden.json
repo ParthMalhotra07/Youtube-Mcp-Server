@@ -1,0 +1,13 @@
+{
+  "error": {
+    "code": 403,
+    "message": "Access denied.",
+    "errors": [
+      {
+        "message": "Access denied.",
+        "domain": "global",
+        "reason": "forbidden"
+      }
+    ]
+  }
+}

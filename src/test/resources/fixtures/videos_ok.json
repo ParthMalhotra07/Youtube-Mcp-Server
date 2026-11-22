@@ -1,0 +1,20 @@
+{
+  "items": [
+    {
+      "id": "abcdEFGhi12",
+      "snippet": {
+        "title": "Sample Cooking Video",
+        "description": "A synthetic description about cooking pasta.",
+        "tags": ["cooking", "pasta", "italian"],
+        "categoryId": "26",
+        "channelId": "UCsyntheticchannel0001",
+        "channelTitle": "Sample Kitchen",
+        "publishedAt": "2024-03-05T10:15:30Z",
+        "defaultLanguage": "en"
+      },
+      "contentDetails": {
+        "duration": "PT1H2M3S"
+      }
+    }
+  ]
+}
