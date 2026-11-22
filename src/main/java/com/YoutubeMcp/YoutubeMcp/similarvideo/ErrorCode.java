@@ -5,7 +5,18 @@ public enum ErrorCode {
     EMPTY_INPUT("No video URL or ID was provided."),
     INPUT_TOO_LONG("The video URL or ID is too long."),
     UNSUPPORTED_URL("Only https://youtube.com, youtu.be, m.youtube.com and music.youtube.com links are supported."),
-    INVALID_VIDEO_ID("A YouTube video ID must be exactly 11 characters: letters, digits, '-' or '_'.");
+    INVALID_VIDEO_ID("A YouTube video ID must be exactly 11 characters: letters, digits, '-' or '_'."),
+
+    VIDEO_UNAVAILABLE("The video is private, deleted or unavailable."),
+    QUOTA_EXCEEDED("The YouTube API daily quota is used up. Try again after it resets."),
+    RATE_LIMITED("YouTube is rate limiting requests. Try again shortly."),
+    API_KEY_INVALID("The YouTube API key was rejected. Check YOUTUBE_API_KEY and its restrictions."),
+    ACCESS_DENIED("YouTube denied access to this request."),
+    BAD_REQUEST("YouTube rejected the request as invalid."),
+    UPSTREAM_UNAVAILABLE("YouTube is temporarily unavailable. Try again later."),
+    NETWORK_ERROR("Could not reach YouTube (network error or timeout)."),
+    INVALID_RESPONSE("YouTube returned a response that could not be understood."),
+    API_ERROR("YouTube returned an unexpected error.");
 
     private final String message;
 
