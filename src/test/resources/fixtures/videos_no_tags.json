@@ -1,0 +1,17 @@
+{
+  "items": [
+    {
+      "id": "abcdEFGhi12",
+      "snippet": {
+        "title": "Video Without Tags",
+        "categoryId": "22",
+        "channelId": "UCsyntheticchannel0002",
+        "channelTitle": "Sample Vlogs",
+        "publishedAt": "2023-12-31T23:59:59Z"
+      },
+      "contentDetails": {
+        "duration": "PT45S"
+      }
+    }
+  ]
+}
