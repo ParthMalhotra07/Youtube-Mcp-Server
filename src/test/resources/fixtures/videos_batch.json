@@ -1,0 +1,31 @@
+{
+  "items": [
+    {
+      "id": "aaaaaaaaaaa",
+      "snippet": {
+        "title": "First Synthetic Video",
+        "description": "First description.",
+        "tags": ["alpha", "beta"],
+        "categoryId": "26",
+        "channelId": "UCsyntheticchannel0001",
+        "channelTitle": "Sample Kitchen",
+        "publishedAt": "2024-01-01T00:00:00Z"
+      },
+      "contentDetails": { "duration": "PT5M" }
+    },
+    {
+      "id": "ccccccccccc",
+      "snippet": {
+        "title": "Third Synthetic Video",
+        "categoryId": "22",
+        "channelId": "UCsyntheticchannel0002",
+        "channelTitle": "Sample Vlogs",
+        "publishedAt": "2024-02-02T00:00:00Z"
+      },
+      "contentDetails": { "duration": "PT10M30S" }
+    },
+    {
+      "id": "ddddddddddd"
+    }
+  ]
+}
