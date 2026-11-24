@@ -56,8 +56,10 @@ class YouTubePropertiesTest {
 
         YouTubeProperties properties = new YouTubeProperties("test-key", null, null);
 
-        assertThat(configuration.youTubeProvider(configuration.youTubeCredentials(properties), properties))
-                .isInstanceOf(YouTubeApiProvider.class);
+        QuotaTracker quota = new QuotaTracker(10_000, java.time.Clock.systemUTC());
+
+        assertThat(configuration.youTubeProvider(configuration.youTubeCredentials(properties), properties, quota))
+                .isInstanceOf(QuotaTrackingProvider.class);
     }
 
     @Test
