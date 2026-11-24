@@ -9,6 +9,7 @@ public enum ErrorCode {
 
     VIDEO_UNAVAILABLE("The video is private, deleted or unavailable."),
     QUOTA_EXCEEDED("The YouTube API daily quota is used up. Try again after it resets."),
+    QUOTA_BUDGET_EXCEEDED("This request would exceed the server's daily YouTube API quota budget. Try again after it resets."),
     RATE_LIMITED("YouTube is rate limiting requests. Try again shortly."),
     API_KEY_INVALID("The YouTube API key was rejected. Check YOUTUBE_API_KEY and its restrictions."),
     ACCESS_DENIED("YouTube denied access to this request."),

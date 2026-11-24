@@ -1,6 +1,7 @@
 package com.YoutubeMcp.YoutubeMcp.similarvideo;
 
 import java.net.http.HttpClient;
+import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -8,7 +9,7 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(YouTubeProperties.class)
+@EnableConfigurationProperties({YouTubeProperties.class, QuotaProperties.class})
 class SimilarVideoConfiguration {
 
     /**
@@ -26,7 +27,13 @@ class SimilarVideoConfiguration {
     }
 
     @Bean
-    YouTubeProvider youTubeProvider(YouTubeCredentials credentials, YouTubeProperties properties) {
+    QuotaTracker quotaTracker(QuotaProperties properties) {
+        return new QuotaTracker(properties.dailyBudget(), Clock.systemUTC());
+    }
+
+    /** Every call to the API passes through the quota tracker. */
+    @Bean
+    YouTubeProvider youTubeProvider(YouTubeCredentials credentials, YouTubeProperties properties, QuotaTracker quota) {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(properties.readTimeout());
@@ -35,6 +42,6 @@ class SimilarVideoConfiguration {
                 .requestFactory(requestFactory)
                 .requestInterceptor(new CredentialsInterceptor(credentials))
                 .build();
-        return new YouTubeApiProvider(client);
+        return new QuotaTrackingProvider(new YouTubeApiProvider(client), quota);
     }
 }
