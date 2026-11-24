@@ -13,6 +13,13 @@ public final class CandidateQueryBuilder {
     static final int MAX_TITLE_TERMS = 4;
     static final int MAX_TAGS = 5;
 
+    /**
+     * Anything that is not a letter, a combining mark or a digit. Marks must stay inside a word:
+     * in Hindi, Thai and many other scripts vowel signs are marks, so splitting on them cuts
+     * words into single letters.
+     */
+    private static final String WORD_SEPARATOR = "[^\\p{L}\\p{M}\\p{N}]+";
+
     private static final Set<String> STOP_WORDS = Set.of(
             "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "from", "by", "at",
             "is", "how", "official", "video", "new");
@@ -24,7 +31,7 @@ public final class CandidateQueryBuilder {
         Set<String> terms = new LinkedHashSet<>();
 
         int titleTerms = 0;
-        for (String word : source.title().toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+        for (String word : source.title().toLowerCase(Locale.ROOT).split(WORD_SEPARATOR)) {
             if (titleTerms == MAX_TITLE_TERMS) {
                 break;
             }
