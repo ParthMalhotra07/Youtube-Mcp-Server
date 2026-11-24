@@ -1,0 +1,48 @@
+package com.YoutubeMcp.YoutubeMcp.similarvideo;
+
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Builds the search text used to find candidate videos. YouTube has no related-videos
+ * endpoint, so candidates come from a search on the source video's title terms and tags.
+ */
+public final class CandidateQueryBuilder {
+
+    static final int MAX_TITLE_TERMS = 4;
+    static final int MAX_TAGS = 5;
+
+    private static final Set<String> STOP_WORDS = Set.of(
+            "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "from", "by", "at",
+            "is", "how", "official", "video", "new");
+
+    private CandidateQueryBuilder() {
+    }
+
+    public static String build(VideoMetadata source) {
+        Set<String> terms = new LinkedHashSet<>();
+
+        int titleTerms = 0;
+        for (String word : source.title().toLowerCase(Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (titleTerms == MAX_TITLE_TERMS) {
+                break;
+            }
+            if (word.length() >= 2 && !STOP_WORDS.contains(word) && terms.add(word)) {
+                titleTerms++;
+            }
+        }
+
+        int tagTerms = 0;
+        for (String tag : source.tags()) {
+            if (tagTerms == MAX_TAGS) {
+                break;
+            }
+            if (terms.add(tag.trim().toLowerCase(Locale.ROOT))) {
+                tagTerms++;
+            }
+        }
+
+        return String.join(" ", terms);
+    }
+}

@@ -1,10 +1,13 @@
 package com.YoutubeMcp.YoutubeMcp.similarvideo;
 
+import java.net.URI;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -13,17 +16,20 @@ import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** {@link YouTubeProvider} backed by the YouTube Data API {@code videos.list} endpoint (1 quota unit). */
+/** {@link YouTubeProvider} backed by the YouTube Data API ({@code videos.list} and {@code search.list}). */
 public class YouTubeApiProvider implements YouTubeProvider {
 
     static final String BASE_URL = "https://www.googleapis.com/youtube/v3";
 
-    private static final String FIELDS =
+    private static final String VIDEO_FIELDS =
             "items(id,snippet(title,description,tags,categoryId,channelId,channelTitle,publishedAt,defaultLanguage),"
                     + "contentDetails(duration))";
+    private static final String SEARCH_FIELDS = "items(id(videoId))";
     private static final Set<String> QUOTA_REASONS = Set.of("quotaExceeded", "dailyLimitExceeded");
     private static final Set<String> RATE_REASONS = Set.of("rateLimitExceeded", "userRateLimitExceeded");
     private static final Set<String> KEY_REASONS = Set.of("keyInvalid", "keyExpired", "badRequest.keyInvalid");
+    /** Parameters that carry outside text (search text, ids) and so are always strictly encoded. */
+    private static final Set<String> ENCODED_PARAMS = Set.of("q", "id");
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private final RestClient restClient;
@@ -34,14 +40,76 @@ public class YouTubeApiProvider implements YouTubeProvider {
 
     @Override
     public VideoMetadata getVideo(String videoId) {
-        JsonNode response;
+        JsonNode items = items(get("/videos", videoParams(videoId)));
+        if (items.isEmpty()) {
+            throw new VideoUnavailableException();
+        }
+        JsonNode item = items.get(0);
+        if (!item.isObject() || !item.path("snippet").isObject()) {
+            throw new YouTubeApiException(ErrorCode.INVALID_RESPONSE);
+        }
+        return toMetadata(videoId, item);
+    }
+
+    @Override
+    public List<String> searchVideoIds(String query, int maxResults) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("part", "id");
+        params.put("type", "video");
+        params.put("q", query);
+        params.put("maxResults", String.valueOf(maxResults));
+        params.put("fields", SEARCH_FIELDS);
+
+        List<String> ids = new ArrayList<>();
+        for (JsonNode item : items(get("/search", params))) {
+            JsonNode videoId = item.path("id").path("videoId");
+            if (videoId.isString()) {
+                ids.add(videoId.asString());
+            }
+        }
+        return ids;
+    }
+
+    @Override
+    public List<VideoMetadata> getVideos(List<String> videoIds) {
+        List<VideoMetadata> videos = new ArrayList<>();
+        for (JsonNode item : items(get("/videos", videoParams(String.join(",", videoIds))))) {
+            if (item.isObject() && item.path("snippet").isObject()) {
+                videos.add(toMetadata(null, item));
+            }
+        }
+        return videos;
+    }
+
+    private static Map<String, String> videoParams(String ids) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("part", "snippet,contentDetails");
+        params.put("id", ids);
+        params.put("fields", VIDEO_FIELDS);
+        return params;
+    }
+
+    /**
+     * Calls the API and maps every failure to a {@link YouTubeApiException}. Parameters in
+     * {@link #ENCODED_PARAMS} are sent as URI variables so they are strictly encoded: text taken
+     * from video titles and tags must never be able to add or change query parameters.
+     */
+    private JsonNode get(String path, Map<String, String> params) {
         try {
-            response = restClient.get()
-                    .uri(uri -> uri.path("/videos")
-                            .queryParam("part", "snippet,contentDetails")
-                            .queryParam("id", videoId)
-                            .queryParam("fields", FIELDS)
-                            .build())
+            return restClient.get()
+                    .uri(uriBuilder -> {
+                        Map<String, String> variables = new LinkedHashMap<>();
+                        params.forEach((name, value) -> {
+                            if (ENCODED_PARAMS.contains(name)) {
+                                uriBuilder.queryParam(name, "{" + name + "}");
+                                variables.put(name, value);
+                            } else {
+                                uriBuilder.queryParam(name, value);
+                            }
+                        });
+                        URI uri = uriBuilder.path(path).build(variables);
+                        return uri;
+                    })
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientResponseException e) {
@@ -51,19 +119,13 @@ public class YouTubeApiProvider implements YouTubeProvider {
         } catch (RestClientException e) {
             throw new YouTubeApiException(ErrorCode.INVALID_RESPONSE, e);
         }
+    }
 
+    private static JsonNode items(JsonNode response) {
         if (response == null || !response.path("items").isArray()) {
             throw new YouTubeApiException(ErrorCode.INVALID_RESPONSE);
         }
-        JsonNode items = response.get("items");
-        if (items.isEmpty()) {
-            throw new VideoUnavailableException();
-        }
-        JsonNode item = items.get(0);
-        if (!item.isObject() || !item.path("snippet").isObject()) {
-            throw new YouTubeApiException(ErrorCode.INVALID_RESPONSE);
-        }
-        return toMetadata(videoId, item);
+        return response.get("items");
     }
 
     /** Maps an HTTP failure to an error code using the status and the error reason Google reports. */
