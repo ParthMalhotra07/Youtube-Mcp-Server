@@ -11,25 +11,29 @@ import org.springframework.web.client.RestClient;
 @EnableConfigurationProperties(YouTubeProperties.class)
 class SimilarVideoConfiguration {
 
-    static final String API_KEY_HEADER = "x-goog-api-key";
-
     /**
-     * The key is sent in a header, never in the URL, so it cannot leak through logged URLs or
-     * exception messages (SRS 3.4). Startup fails fast if the key is missing.
+     * API-key credentials from {@code YOUTUBE_API_KEY}. Startup fails fast if the key is
+     * missing. Define another {@link YouTubeCredentials} bean (for example an OAuth bearer) to
+     * change how requests are authenticated.
      */
     @Bean
-    YouTubeProvider youTubeProvider(YouTubeProperties properties) {
+    YouTubeCredentials youTubeCredentials(YouTubeProperties properties) {
         if (properties.apiKey() == null || properties.apiKey().isBlank()) {
             throw new IllegalStateException(
                     "YouTube API key is not configured. Set the YOUTUBE_API_KEY environment variable.");
         }
+        return new ApiKeyCredentials(properties.apiKey());
+    }
+
+    @Bean
+    YouTubeProvider youTubeProvider(YouTubeCredentials credentials, YouTubeProperties properties) {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(properties.readTimeout());
         RestClient client = RestClient.builder()
                 .baseUrl(YouTubeApiProvider.BASE_URL)
                 .requestFactory(requestFactory)
-                .defaultHeader(API_KEY_HEADER, properties.apiKey())
+                .requestInterceptor(new CredentialsInterceptor(credentials))
                 .build();
         return new YouTubeApiProvider(client);
     }

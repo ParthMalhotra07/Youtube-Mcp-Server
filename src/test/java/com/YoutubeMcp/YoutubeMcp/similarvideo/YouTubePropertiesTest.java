@@ -45,7 +45,7 @@ class YouTubePropertiesTest {
     void startupFailsFastWithoutAKey(String key) {
         SimilarVideoConfiguration configuration = new SimilarVideoConfiguration();
 
-        assertThatThrownBy(() -> configuration.youTubeProvider(new YouTubeProperties(key, null, null)))
+        assertThatThrownBy(() -> configuration.youTubeCredentials(new YouTubeProperties(key, null, null)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("YOUTUBE_API_KEY");
     }
@@ -54,7 +54,9 @@ class YouTubePropertiesTest {
     void providerIsCreatedWhenAKeyIsPresent() {
         SimilarVideoConfiguration configuration = new SimilarVideoConfiguration();
 
-        assertThat(configuration.youTubeProvider(new YouTubeProperties("test-key", null, null)))
+        YouTubeProperties properties = new YouTubeProperties("test-key", null, null);
+
+        assertThat(configuration.youTubeProvider(configuration.youTubeCredentials(properties), properties))
                 .isInstanceOf(YouTubeApiProvider.class);
     }
 
@@ -62,7 +64,7 @@ class YouTubePropertiesTest {
     void failFastMessageNeverContainsAKeyValue() {
         SimilarVideoConfiguration configuration = new SimilarVideoConfiguration();
 
-        assertThatThrownBy(() -> configuration.youTubeProvider(new YouTubeProperties("  ", null, null)))
+        assertThatThrownBy(() -> configuration.youTubeCredentials(new YouTubeProperties("  ", null, null)))
                 .hasMessageNotContaining("AIza");
     }
 }
