@@ -10,8 +10,13 @@ import java.util.regex.Pattern;
 /**
  * Turns free text (titles, tags, descriptions) into comparable word tokens: Unicode-normalised,
  * lower case, without links or punctuation, and without common English filler words.
+ *
+ * <p>Missing, blank, or all-filler text gives no tokens. Input is cut at
+ * {@value #MAX_INPUT_LENGTH} characters so one huge text cannot make scoring slow.
  */
 public final class TextNormalizer {
+
+    static final int MAX_INPUT_LENGTH = 20_000;
 
     private static final Pattern URL = Pattern.compile("(https?://|www\\.)\\S+");
 
@@ -40,7 +45,11 @@ public final class TextNormalizer {
     }
 
     public static List<String> tokenize(String text) {
-        String normalized = Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+        if (text == null || text.isBlank()) {
+            return List.of();
+        }
+        String limited = text.length() > MAX_INPUT_LENGTH ? text.substring(0, MAX_INPUT_LENGTH) : text;
+        String normalized = Normalizer.normalize(limited, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
         String withoutLinks = URL.matcher(normalized).replaceAll(" ");
 
         List<String> tokens = new ArrayList<>();
