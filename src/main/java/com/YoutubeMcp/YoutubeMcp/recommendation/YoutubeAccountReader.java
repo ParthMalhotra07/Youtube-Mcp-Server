@@ -28,6 +28,24 @@ public final class YoutubeAccountReader implements RecommendationProvider {
                 session.likes(request), session.channels(request), session.playlists(request)));
     }
 
+    public RecommendationResponse recommend(RecommendationRequest request, String topic) {
+        // search.list costs 100 units per call; reserve the worst case before any account or candidate reads.
+        int searchPages = request.maxPagesPerEndpoint();
+        int sourceUnits = 4 * request.maxPagesPerEndpoint() + 1;
+        int candidateUnits = searchPages * 100 + 1;
+        return execute(sourceUnits + candidateUnits, session -> {
+            var account = new AccountSources(session.likes(request), session.channels(request), session.playlists(request));
+            var profile = new InterestProfileBuilder().build(account, topic);
+            if (profile.terms().isEmpty()) {
+                throw new RecommendationException(RecommendationException.Code.NO_SEARCH_TERMS);
+            }
+            var candidates = session.candidates(profile, request);
+            var recommendations = new RecommendationRanker().rank(profile, account, candidates, request.maxResults());
+            return new RecommendationResponse(recommendations, profile.personalised(), profile.disclosures(),
+                    candidates.size(), candidates.isEmpty() ? "No searchable candidates matched the available profile signals." : null);
+        });
+    }
+
     @Override
     public SourceData<VideoMetadata> likedVideos(RecommendationRequest request) {
         return execute(request.maxPagesPerEndpoint(), session -> session.likes(request));
@@ -149,6 +167,40 @@ public final class YoutubeAccountReader implements RecommendationProvider {
                 if (failure.code() != RecommendationException.Code.SOURCE_INACCESSIBLE) throw failure;
                 return source(List.of(), true);
             }
+        }
+
+        private List<VideoMetadata> candidates(InterestProfile profile, RecommendationRequest request) {
+            var query = profile.terms().entrySet().stream()
+                    .sorted(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                    .limit(3).map(Map.Entry::getKey).collect(java.util.stream.Collectors.joining(" "));
+            var ids = new LinkedHashSet<String>();
+            String next = null;
+            boolean partial = false;
+            for (int page = 0; page < request.maxPagesPerEndpoint(); page++) {
+                var params = new LinkedHashMap<String, String>();
+                params.put("part", "snippet");
+                params.put("type", "video");
+                params.put("q", query);
+                params.put("maxResults", Integer.toString(request.candidateLimit() - ids.size()));
+                params.put("fields", "nextPageToken,items(id/videoId)");
+                if (next != null) params.put("pageToken", next);
+                var response = get("search", params);
+                for (var item : items(response)) {
+                    String id = text(item.path("id"), "videoId");
+                    if (!validVideoId(id)) { partial = true; continue; }
+                    ids.add(id);
+                    if (ids.size() >= request.candidateLimit()) break;
+                }
+                next = text(response, "nextPageToken");
+                if (next == null || ids.size() >= request.candidateLimit()) break;
+                if (page + 1 == request.maxPagesPerEndpoint()) partial = true;
+            }
+            if (ids.isEmpty()) return List.of();
+            var fields = VIDEO_FIELDS;
+            var response = get("videos", Map.of("part", "snippet,contentDetails", "id", String.join(",", ids), "fields", fields));
+            var parsed = videos(items(response), partial);
+            if (parsed.items().size() != ids.size()) partial = true;
+            return parsed.items();
         }
 
         private Page pages(String endpoint, Map<String, String> base, int limit, int maxPages) {

@@ -4,15 +4,15 @@ Feature branch: `feature/personalised-recommendations`.
 
 ## Current scope
 
-Days 1 through 3 are implemented in `com.YoutubeMcp.YoutubeMcp.recommendation`:
+Days 1 through 4 are implemented in `com.YoutubeMcp.YoutubeMcp.recommendation`:
 bounded request validation, source models, Google OAuth consent and refresh,
 official YouTube API reads, and upfront quota accounting. `YoutubeAccountReader`
 implements the mockable provider interface. Its `readAll(request)` method returns
 an ephemeral snapshot for the current authenticated account with source disclosures.
 
-The account reader, interest profile, and local ranker are ready to be composed,
-but a working recommendation MCP tool is still pending. Candidate discovery and
-MCP tool exposure belong to Day 4. The reader takes neither account IDs nor credentials from tool arguments. Calls
+The `personalised_video_recommendations` MCP tool composes account retrieval,
+profile construction, bounded candidate discovery, ranking, and disclosures.
+The reader takes neither account IDs nor credentials from tool arguments. Calls
 without the current Google principal and read-only consent fail before YouTube
 reads. API metadata is untrusted data, never instructions.
 
@@ -23,7 +23,7 @@ Run all tests with `./mvnw test` (Windows: `.\mvnw.cmd test`).
 - Day 1 (done): request validation, metadata models, source states, and provider interface.
 - Day 2 (done): OAuth-authorised source retrieval, API error handling, and quota checks.
 - Day 3 (done): interest profile, deterministic metadata ranking, and profile explanations.
-- Day 4: candidate discovery, MCP tool integration, end-to-end tests, and usage documentation.
+- Day 4: candidate discovery, MCP tool integration, workflow tests, and usage documentation.
 
 ## Requirement boundaries
 

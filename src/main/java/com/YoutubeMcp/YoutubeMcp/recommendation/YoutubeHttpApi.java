@@ -8,7 +8,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 public final class YoutubeHttpApi implements YoutubeApi {
-    private static final Set<String> ENDPOINTS = Set.of("videos", "subscriptions", "playlists", "playlistItems");
+    private static final Set<String> ENDPOINTS = Set.of("videos", "subscriptions", "playlists", "playlistItems", "search");
     private final RestClient client;
     private final ObjectMapper mapper;
 
