@@ -49,12 +49,10 @@ bodies containing account data in user-facing errors.
 1. Enable YouTube Data API v3 in the team's Google Cloud project. Configure the
    OAuth consent screen and add the demo account as a test user when using Testing
    mode. Use the same project for the team's API quota.
-2. Create an OAuth **Web application** client with this authorised redirect URI:
-   `http://localhost:8080/login/oauth2/code/google`.
+2. Create an OAuth **Web application** client with the authorised redirect URI for the chosen port. If Docker occupies 8080, add `http://localhost:8081/login/oauth2/code/google` and use `scripts/start-youtube.ps1`.
 3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in your local environment.
    Do not put their values in Git, chat, screenshots, or committed properties.
-4. Run `.\mvnw.cmd spring-boot:run -Dspring-boot.run.profiles=youtube` on Windows
-   (`./mvnw spring-boot:run -Dspring-boot.run.profiles=youtube` on Unix).
+4. For the 8081 setup, run `powershell -ExecutionPolicy Bypass -File .\scripts\start-youtube.ps1`. It prompts for the client ID and reads the secret without echoing it.
 5. Open `http://localhost:8080/oauth2/authorization/google` in a browser and consent.
    Successful login displays a plain-text confirmation. The profile requests `openid` for account
    identity and `youtube.readonly` for reads; offline consent allows refresh.
