@@ -10,6 +10,7 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -29,6 +30,7 @@ class YoutubeOAuthConfigurationTests {
     @Autowired ClientRegistrationRepository registrations;
     @Autowired OAuth2AuthorizedClientService clients;
     @Autowired YoutubeAccountReader reader;
+    @Autowired ConnectedYoutubeAccount connectedAccount;
     @Autowired org.springframework.security.web.authentication.AuthenticationSuccessHandler loginSuccessHandler;
     @Autowired org.springframework.security.web.authentication.AuthenticationFailureHandler loginFailureHandler;
 
@@ -60,11 +62,13 @@ class YoutubeOAuthConfigurationTests {
     @Test
     void successfulLoginShowsVisibleConfirmationWithoutAccountDetails() throws Exception {
         var response = new org.springframework.mock.web.MockHttpServletResponse();
-        loginSuccessHandler.onAuthenticationSuccess(new org.springframework.mock.web.MockHttpServletRequest(), response, null);
+        var authentication = new TestingAuthenticationToken("demo-account", "", "ROLE_USER");
+        loginSuccessHandler.onAuthenticationSuccess(new org.springframework.mock.web.MockHttpServletRequest(), response, authentication);
         assertEquals(200, response.getStatus());
         assertEquals("no-store", response.getHeader("Cache-Control"));
         assertEquals("text/plain;charset=UTF-8", response.getContentType());
         assertEquals("Google account connected. You can close this tab.", response.getContentAsString());
+        assertEquals("demo-account", connectedAccount.principalName());
     }
 
     @Test
