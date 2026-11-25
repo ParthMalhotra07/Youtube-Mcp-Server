@@ -1,12 +1,14 @@
 package com.YoutubeMcp.YoutubeMcp.similarvideo;
 
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 /**
  * Builds the search text used to find candidate videos. YouTube has no related-videos
  * endpoint, so candidates come from a search on the source video's title terms and tags.
+ * A missing title or tags simply contribute nothing.
  */
 public final class CandidateQueryBuilder {
 
@@ -31,7 +33,8 @@ public final class CandidateQueryBuilder {
         Set<String> terms = new LinkedHashSet<>();
 
         int titleTerms = 0;
-        for (String word : source.title().toLowerCase(Locale.ROOT).split(WORD_SEPARATOR)) {
+        String title = source.title() == null ? "" : source.title();
+        for (String word : title.toLowerCase(Locale.ROOT).split(WORD_SEPARATOR)) {
             if (titleTerms == MAX_TITLE_TERMS) {
                 break;
             }
@@ -41,11 +44,13 @@ public final class CandidateQueryBuilder {
         }
 
         int tagTerms = 0;
-        for (String tag : source.tags()) {
+        List<String> tags = source.tags() == null ? List.of() : source.tags();
+        for (String tag : tags) {
             if (tagTerms == MAX_TAGS) {
                 break;
             }
-            if (terms.add(tag.trim().toLowerCase(Locale.ROOT))) {
+            String value = tag == null ? "" : tag.trim().toLowerCase(Locale.ROOT);
+            if (!value.isEmpty() && terms.add(value)) {
                 tagTerms++;
             }
         }
