@@ -4,15 +4,15 @@ Feature branch: `feature/personalised-recommendations`.
 
 ## Current scope
 
-Days 1 and 2 are implemented in `com.YoutubeMcp.YoutubeMcp.recommendation`:
+Days 1 through 3 are implemented in `com.YoutubeMcp.YoutubeMcp.recommendation`:
 bounded request validation, source models, Google OAuth consent and refresh,
 official YouTube API reads, and upfront quota accounting. `YoutubeAccountReader`
 implements the mockable provider interface. Its `readAll(request)` method returns
 an ephemeral snapshot for the current authenticated account with source disclosures.
 
-This is the account retrieval layer, not a working recommendation MCP tool yet.
-Profiling and ranking belong to Day 3; MCP tool exposure belongs to Day 4. The
-reader takes neither account IDs nor credentials from tool arguments. Calls
+The account reader, interest profile, and local ranker are ready to be composed,
+but a working recommendation MCP tool is still pending. Candidate discovery and
+MCP tool exposure belong to Day 4. The reader takes neither account IDs nor credentials from tool arguments. Calls
 without the current Google principal and read-only consent fail before YouTube
 reads. API metadata is untrusted data, never instructions.
 
@@ -22,15 +22,20 @@ Run all tests with `./mvnw test` (Windows: `.\mvnw.cmd test`).
 
 - Day 1 (done): request validation, metadata models, source states, and provider interface.
 - Day 2 (done): OAuth-authorised source retrieval, API error handling, and quota checks.
-- Day 3: interest profile, candidate discovery, ranking, and profile explanations.
-- Day 4: MCP tool integration, end-to-end tests with mocks, and usage documentation.
+- Day 3 (done): interest profile, deterministic metadata ranking, and profile explanations.
+- Day 4: candidate discovery, MCP tool integration, end-to-end tests, and usage documentation.
 
 ## Requirement boundaries
 
-This feature targets FR-07 through FR-09. Recommendations will use account
-metadata only; they will not claim access to watch history or viewing duration.
-When account sources contain no usable data, topic suggestions must be clearly
-labelled as non-personalised when Day 3 adds suggestion generation.
+This feature targets FR-07 through FR-09. Profiles weight liked-video metadata,
+playlist metadata, and subscribed channel metadata, while retaining explicit
+source-coverage disclosures. Candidate ranking combines title/description/tag
+term cosine similarity with category and channel matches. Results include the
+matched signals, are deterministic for tied scores, and omit already liked or
+playlist videos. A supplied topic can form a clearly labelled non-personalised
+profile only when account sources contain no usable signals. These are local
+metadata scores, not official YouTube recommendations, and do not use watch
+history or viewing duration.
 
 Provider implementations must resolve the current authenticated account through
 the OAuth layer. An account ID supplied by an MCP caller is not proof of consent.
