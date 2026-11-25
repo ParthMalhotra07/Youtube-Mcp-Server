@@ -22,7 +22,12 @@ final class InterestText {
             "these", "they", "this", "those", "through", "to", "too", "up", "us", "very", "was", "we",
             "were", "what", "when", "where", "which", "while", "who", "will", "with", "would", "you",
             "your", "youtube", "video", "videos", "channel", "watch", "subscribe", "short", "shorts",
-            "official", "welcome", "thanks", "thank", "please", "visit", "follow", "link", "links");
+            "official", "welcome", "thanks", "thank", "please", "visit", "follow", "link", "links",
+            "viral", "trending", "trend", "like", "share", "comment", "comments", "copyright",
+            "infringement", "infringing", "disclaimer", "disclaimers", "fair", "purposes", "purpose",
+            "section", "statute", "reserved", "rights", "permission", "credit", "facebook", "instagram",
+            "twitter", "gmail", "business", "contact", "content", "owner", "owners", "reused", "non",
+            "otherwise", "profit", "reporting", "intended", "allowance", "permitted", "works");
 
     private InterestText() { }
 
