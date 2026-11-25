@@ -48,7 +48,8 @@ public class YouTubeApiProvider implements YouTubeProvider {
         if (!item.isObject() || !item.path("snippet").isObject()) {
             throw new YouTubeApiException(ErrorCode.INVALID_RESPONSE);
         }
-        return toMetadata(videoId, item);
+        return MetadataSanitizer.sanitize(toMetadata(videoId, item))
+                .orElseThrow(() -> new YouTubeApiException(ErrorCode.INVALID_RESPONSE));
     }
 
     @Override
@@ -75,7 +76,7 @@ public class YouTubeApiProvider implements YouTubeProvider {
         List<VideoMetadata> videos = new ArrayList<>();
         for (JsonNode item : items(get("/videos", videoParams(String.join(",", videoIds))))) {
             if (item.isObject() && item.path("snippet").isObject()) {
-                videos.add(toMetadata(null, item));
+                MetadataSanitizer.sanitize(toMetadata(null, item)).ifPresent(videos::add);
             }
         }
         return videos;

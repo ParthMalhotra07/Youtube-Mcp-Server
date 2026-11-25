@@ -42,6 +42,11 @@ public final class VideoIdParser {
         return id;
     }
 
+    /** True if the text is exactly a well-formed video ID (11 characters: letters, digits, '-' or '_'). */
+    static boolean isVideoId(String candidate) {
+        return candidate != null && VIDEO_ID.matcher(candidate).matches();
+    }
+
     private static boolean looksLikeUrl(String text) {
         return text.contains("/") || text.contains("?") || text.contains(":") || text.contains(".");
     }
