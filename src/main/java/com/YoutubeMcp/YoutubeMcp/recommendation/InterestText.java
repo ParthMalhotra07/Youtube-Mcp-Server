@@ -10,18 +10,26 @@ import java.util.regex.Pattern;
 /** Shared normalization keeps profile creation and candidate scoring comparable. */
 final class InterestText {
     private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}]{2,}");
-    private static final Set<String> STOP_WORDS = Set.of("about", "after", "again", "also", "and", "are", "because",
-            "been", "before", "being", "between", "but", "can", "could", "from", "have", "into", "its",
-            "more", "most", "only", "other", "our", "out", "should", "some", "such", "than", "that",
-            "the", "their", "them", "then", "there", "these", "they", "this", "those", "through", "under", "very",
-            "was", "were", "what", "when", "where", "which", "while", "with", "would", "your", "youtube",
-            "video", "videos", "channel", "watch", "subscribe");
+    private static final Pattern URL_OR_EMAIL = Pattern.compile("(?i)(?:https?://|www\\.)\\S+|\\b[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}\\b");
+    private static final Set<String> STOP_WORDS = Set.of(
+            "a", "about", "after", "again", "all", "also", "am", "an", "and", "any", "are", "as", "at",
+            "back", "be", "because", "been", "before", "being", "between", "both", "but", "by", "can",
+            "come", "could", "did", "do", "does", "down", "during", "each", "even", "every", "for",
+            "from", "get", "got", "had", "has", "have", "he", "her", "here", "him", "his", "how", "i",
+            "if", "in", "into", "is", "it", "its", "just", "me", "more", "most", "my", "new", "no",
+            "not", "of", "on", "one", "only", "or", "other", "our", "out", "over", "same", "she",
+            "should", "so", "some", "such", "than", "that", "the", "their", "them", "then", "there",
+            "these", "they", "this", "those", "through", "to", "too", "up", "us", "very", "was", "we",
+            "were", "what", "when", "where", "which", "while", "who", "will", "with", "would", "you",
+            "your", "youtube", "video", "videos", "channel", "watch", "subscribe", "short", "shorts",
+            "official", "welcome", "thanks", "thank", "please", "visit", "follow", "link", "links");
 
     private InterestText() { }
 
     static List<String> tokens(String text) {
         if (text == null || text.isBlank()) return List.of();
         var normalized = Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT);
+        normalized = URL_OR_EMAIL.matcher(normalized).replaceAll(" ");
         var matcher = TOKEN.matcher(normalized);
         var result = new ArrayList<String>();
         while (matcher.find()) {
