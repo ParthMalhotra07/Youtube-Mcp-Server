@@ -32,9 +32,10 @@ playlist metadata, and subscribed channel metadata, while retaining explicit
 source-coverage disclosures. Candidate ranking combines title/description/tag
 term cosine similarity with category and channel matches. Results include the
 matched signals and the account source for each signal, are deterministic for
-tied scores, and omit already liked or playlist videos. A supplied topic can
-form a clearly labelled non-personalised profile only when account sources
-contain no usable signals. These are local metadata scores, not official YouTube
+tied scores, and omit already liked or playlist videos. When account metadata
+has no searchable text, a supplied topic drives candidate discovery; available
+category or channel signals may still affect ranking. If no account signals are
+usable, the response labels the topic-based results non-personalised. These are local metadata scores, not official YouTube
 recommendations, and do not use watch history or viewing duration.
 
 Profile text ignores URLs, email addresses, common filler and promotional terms.

@@ -18,7 +18,7 @@ public class RecommendationMcpTools {
     @McpTool(name = "personalised_video_recommendations",
             description = "Find videos using OAuth-authorised likes, subscriptions and playlist metadata. Does not use watch history or viewing duration.")
     public RecommendationResponse personalisedVideoRecommendations(
-            @McpToolParam(description = "Optional topic for clearly labelled non-personalised suggestions when no account signals are available.", required = false)
+            @McpToolParam(description = "Optional search topic when account metadata has no searchable text. Available account category or channel signals may still affect ranking; with no usable account signals, results are labelled non-personalised.", required = false)
             String topic,
             @McpToolParam(description = "Number of results to return (1 to 10).", required = false)
             Integer maxResults) {

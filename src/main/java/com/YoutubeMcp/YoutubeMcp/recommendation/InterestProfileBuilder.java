@@ -21,7 +21,7 @@ public final class InterestProfileBuilder {
         return build(sources, null);
     }
 
-    /** A supplied topic is used only when no authorised account signal is available. */
+    /** A supplied topic provides searchable terms when account metadata has none. */
     public InterestProfile build(AccountSources sources, String fallbackTopic) {
         var terms = new HashMap<String, Double>();
         var categories = new HashMap<String, Double>();
@@ -62,17 +62,25 @@ public final class InterestProfileBuilder {
         }
 
         boolean personalised = !terms.isEmpty() || !categories.isEmpty() || !channels.isEmpty();
-        if (!personalised) {
+        if (terms.isEmpty()) {
             if (fallbackTopic != null && !fallbackTopic.isBlank()) {
                 addTokens(fallbackTopic, 1.0, terms, termSources, "supplied topic", Integer.MAX_VALUE);
                 if (!terms.isEmpty()) {
-                    disclosures.add("No usable account data was available; suggestions use the supplied topic and are not personalised.");
+                    if (personalised) {
+                        disclosures.add("Account metadata had no searchable text; the supplied topic drives candidate discovery while available account signals may affect ranking.");
+                    } else {
+                        disclosures.add("No usable account data was available; suggestions use the supplied topic and are not personalised.");
+                    }
                 }
             }
             if (terms.isEmpty()) {
-                disclosures.add("No usable account data or topic was available; personalised recommendations cannot be produced.");
+                disclosures.add(personalised
+                        ? "Account metadata had no searchable text; provide a topic to find candidates."
+                        : "No usable account data or topic was available; personalised recommendations cannot be produced.");
             }
-            disclosures.add("Recommendations from this profile are non-personalised.");
+            if (!personalised) {
+                disclosures.add("Recommendations from this profile are non-personalised.");
+            }
         }
         return new InterestProfile(terms, categories, channels, freeze(termSources), freeze(categorySources),
                 freeze(channelSources), disclosures, personalised);
