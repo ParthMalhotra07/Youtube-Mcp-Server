@@ -21,11 +21,12 @@ public final class TextNormalizer {
     private static final Pattern URL = Pattern.compile("(https?://|www\\.)\\S+");
 
     /**
-     * Anything that is not a letter, a combining mark or a digit. Marks must stay inside a word:
-     * in Hindi, Thai and many other scripts vowel signs are marks, so splitting on them cuts
-     * words into single letters.
+     * Anything that is not a letter, a combining mark, a digit or a zero-width joiner or
+     * non-joiner. Marks must stay inside a word: in Hindi, Thai and many other scripts vowel signs
+     * are marks, so splitting on them cuts words into single letters. The joiners (U+200D, U+200C)
+     * are part of real Hindi and Persian words, and the sanitizer keeps them for that reason.
      */
-    private static final Pattern SEPARATOR = Pattern.compile("[^\\p{L}\\p{M}\\p{N}]+");
+    private static final Pattern SEPARATOR = Pattern.compile("[^\\p{L}\\p{M}\\p{N}\\u200C\\u200D]+");
 
     private static final Set<String> STOP_WORDS = Set.of(
             "a", "about", "after", "again", "all", "also", "am", "an", "and", "any", "are", "as", "at",
@@ -54,10 +55,15 @@ public final class TextNormalizer {
 
         List<String> tokens = new ArrayList<>();
         for (String token : SEPARATOR.split(withoutLinks)) {
-            if (token.length() >= MIN_TOKEN_LENGTH && !STOP_WORDS.contains(token)) {
+            if (token.length() >= MIN_TOKEN_LENGTH && hasLetterOrDigit(token) && !STOP_WORDS.contains(token)) {
                 tokens.add(token);
             }
         }
         return tokens;
+    }
+
+    /** A run of only joiners or marks (for example between two emoji) is not a word. */
+    private static boolean hasLetterOrDigit(String token) {
+        return token.codePoints().anyMatch(Character::isLetterOrDigit);
     }
 }
