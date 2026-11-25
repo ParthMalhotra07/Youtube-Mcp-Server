@@ -6,13 +6,21 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /** Deterministic local metadata ranking; it does not call or imitate YouTube's feed algorithm. */
 public final class RecommendationRanker {
 
     public List<VideoRecommendation> rank(InterestProfile profile, AccountSources account,
                                           List<VideoMetadata> candidates, int limit) {
+        return rank(profile, account, candidates, limit, Set.of());
+    }
+
+    public List<VideoRecommendation> rank(InterestProfile profile, AccountSources account,
+                                          List<VideoMetadata> candidates, int limit,
+                                          Set<String> excludedVideoIds) {
         if (limit < 1 || limit > 50) throw new IllegalArgumentException("limit must be between 1 and 50");
         var knownVideoIds = new HashSet<String>();
         account.likedVideos().items().forEach(video -> knownVideoIds.add(video.videoId()));
@@ -21,7 +29,8 @@ public final class RecommendationRanker {
         var unique = new LinkedHashSet<String>();
         var scored = new ArrayList<Scored>();
         for (var candidate : candidates) {
-            if (knownVideoIds.contains(candidate.videoId()) || !unique.add(candidate.videoId())) continue;
+            if (knownVideoIds.contains(candidate.videoId()) || excludedVideoIds.contains(candidate.videoId())
+                    || !unique.add(candidate.videoId())) continue;
             var item = score(profile, candidate);
             if (!item.signals().isEmpty()) scored.add(item);
         }
@@ -29,9 +38,32 @@ public final class RecommendationRanker {
             int scoreOrder = Double.compare(right.score(), left.score());
             return scoreOrder != 0 ? scoreOrder : left.video().videoId().compareTo(right.video().videoId());
         });
-        return scored.stream().limit(limit).map(item -> new VideoRecommendation(item.video().videoId(),
+
+        var selected = new ArrayList<Scored>();
+        var remaining = new ArrayList<Scored>();
+        var selectedChannels = new HashSet<String>();
+        for (var item : scored) {
+            if (selectedChannels.add(channelKey(item.video()))) selected.add(item);
+            else remaining.add(item);
+            if (selected.size() == limit) break;
+        }
+        if (selected.size() < limit) {
+            for (var item : remaining) {
+                selected.add(item);
+                if (selected.size() == limit) break;
+            }
+        }
+        return selected.stream().map(item -> new VideoRecommendation(item.video().videoId(),
                 item.video().title(), item.video().channelTitle(), item.video().url(), item.score(), item.signals(),
                 item.signalSources())).toList();
+    }
+
+    private static String channelKey(VideoMetadata video) {
+        if (video.channelId() != null && !video.channelId().isBlank()) return video.channelId();
+        if (video.channelTitle() != null && !video.channelTitle().isBlank()) {
+            return video.channelTitle().trim().toLowerCase(Locale.ROOT);
+        }
+        return "unknown:" + video.videoId();
     }
 
     private Scored score(InterestProfile profile, VideoMetadata video) {

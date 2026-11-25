@@ -2,6 +2,7 @@ package com.YoutubeMcp.YoutubeMcp.recommendation;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -41,6 +42,46 @@ class RecommendationRankerTests {
         var results = ranker.rank(profile, emptySources(), List.of(video("BBBBBBBBBBB", "Java", "", null, null, null),
                 video("AAAAAAAAAAA", "Java", "", null, null, null), video("CCCCCCCCCCC", "Java", "", null, null, null)), 2);
         assertEquals(List.of("AAAAAAAAAAA", "BBBBBBBBBBB"), results.stream().map(VideoRecommendation::videoId).toList());
+    }
+
+    @Test
+    void avoidsRepeatedChannelsAndExcludesPreviouslyShownVideos() {
+        var candidates = List.of(
+                video("AAAAAAAAAAA", "Java course", "", null, null, "channel-one"),
+                video("BBBBBBBBBBB", "Java course", "", null, null, "channel-one"),
+                video("CCCCCCCCCCC", "Java course", "", null, null, "channel-two"),
+                video("DDDDDDDDDDD", "Java course", "", null, null, "channel-three"));
+
+        var firstPage = ranker.rank(profile, emptySources(), candidates, 3);
+        assertEquals(List.of("AAAAAAAAAAA", "CCCCCCCCCCC", "DDDDDDDDDDD"),
+                firstPage.stream().map(VideoRecommendation::videoId).toList());
+
+        var nextPage = ranker.rank(profile, emptySources(), candidates, 3, Set.of("AAAAAAAAAAA"));
+        assertEquals(List.of("BBBBBBBBBBB", "CCCCCCCCCCC", "DDDDDDDDDDD"),
+                nextPage.stream().map(VideoRecommendation::videoId).toList());
+    }
+
+    @Test
+    void repeatsAChannelOnlyWhenNoAlternativeCanFillTheRequestedLimit() {
+        var results = ranker.rank(profile, emptySources(), List.of(
+                video("AAAAAAAAAAA", "Java course", "", null, null, "channel-one"),
+                video("BBBBBBBBBBB", "Java course", "", null, null, "channel-one")), 2);
+
+        assertEquals(List.of("AAAAAAAAAAA", "BBBBBBBBBBB"),
+                results.stream().map(VideoRecommendation::videoId).toList());
+    }
+
+    @Test
+    void includesAccountSourcesForMatchedSignals() {
+        var account = new AccountSources(source(video("LIKEDVIDE01", "Java course", "", null, "27", "channel-a")),
+                new SourceData<>(SourceData.Status.EMPTY, List.of()),
+                new SourceData<>(SourceData.Status.EMPTY, List.of()));
+        var profileFromAccount = new InterestProfileBuilder().build(account);
+        var result = ranker.rank(profileFromAccount, account,
+                List.of(video("CANDIDATE01", "Java course", "", null, "27", "other-channel")), 1);
+
+        assertEquals(List.of("liked videos"), result.getFirst().profileSignalSources().get("term:java"));
+        assertEquals(List.of("liked videos"), result.getFirst().profileSignalSources().get("category:27"));
     }
 
     @Test

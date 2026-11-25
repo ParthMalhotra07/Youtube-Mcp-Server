@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 
@@ -29,6 +30,12 @@ public final class YoutubeAccountReader implements RecommendationProvider {
     }
 
     public RecommendationResponse recommend(RecommendationRequest request, String topic) {
+        return recommend(request, topic, Set.of());
+    }
+
+    public RecommendationResponse recommend(RecommendationRequest request, String topic,
+                                            Set<String> excludedVideoIds) {
+        var exclusions = excludedVideoIds == null ? Set.<String>of() : Set.copyOf(excludedVideoIds);
         // search.list costs 100 units per call; reserve the worst case before any account or candidate reads.
         int searchPages = request.maxPagesPerEndpoint();
         int sourceUnits = 4 * request.maxPagesPerEndpoint() + 1;
@@ -40,9 +47,14 @@ public final class YoutubeAccountReader implements RecommendationProvider {
                 throw new RecommendationException(RecommendationException.Code.NO_SEARCH_TERMS);
             }
             var candidates = session.candidates(profile, request);
-            var recommendations = new RecommendationRanker().rank(profile, account, candidates, request.maxResults());
+            var recommendations = new RecommendationRanker().rank(profile, account, candidates,
+                    request.maxResults(), exclusions);
+            String notice = recommendations.isEmpty()
+                    ? candidates.isEmpty() ? "No searchable candidates matched the available profile signals."
+                    : "No new recommendations remained after exclusions. Try fewer excluded IDs or a different topic."
+                    : null;
             return new RecommendationResponse(recommendations, profile.personalised(), profile.disclosures(),
-                    candidates.size(), candidates.isEmpty() ? "No searchable candidates matched the available profile signals." : null);
+                    candidates.size(), notice);
         });
     }
 

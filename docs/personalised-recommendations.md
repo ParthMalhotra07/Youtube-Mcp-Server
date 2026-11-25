@@ -32,10 +32,17 @@ playlist metadata, and subscribed channel metadata, while retaining explicit
 source-coverage disclosures. Candidate ranking combines title/description/tag
 term cosine similarity with category and channel matches. Results include the
 matched signals and the account source for each signal, are deterministic for
-tied scores, and omit already liked or playlist videos. When account metadata
-has no searchable text, a supplied topic drives candidate discovery; available
-category or channel signals may still affect ranking. If no account signals are
-usable, the response labels the topic-based results non-personalised. These are local metadata scores, not official YouTube
+tied scores, prefer one result per channel when alternatives exist, and omit
+already liked or playlist videos. Callers can pass prior result IDs through
+`excludeVideoIds` (up to 50 valid YouTube video IDs) to avoid repeating them;
+the server does not store history. If exclusions remove the whole current
+candidate set, the response explains that the caller can exclude fewer IDs or
+try another topic.
+
+When account metadata has no searchable text, a supplied topic drives candidate
+discovery; available category or channel signals may still affect ranking. If no
+account signals are usable, the response labels the topic-based results
+non-personalised. These are local metadata scores, not official YouTube
 recommendations, and do not use watch history or viewing duration.
 
 Profile text ignores URLs, email addresses, common filler and promotional terms.
