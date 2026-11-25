@@ -1,19 +1,14 @@
 package com.YoutubeMcp.YoutubeMcp.recommendation;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 /** Deterministic local metadata ranking; it does not call or imitate YouTube's feed algorithm. */
 public final class RecommendationRanker {
-    private static final Pattern TOKEN = Pattern.compile("[\\p{L}\\p{N}]{2,}");
 
     public List<VideoRecommendation> rank(InterestProfile profile, AccountSources account,
                                           List<VideoMetadata> candidates, int limit) {
@@ -78,9 +73,7 @@ public final class RecommendationRanker {
     }
 
     private static void addTokens(String text, double weight, Map<String, Double> result) {
-        if (text == null || text.isBlank()) return;
-        var matcher = TOKEN.matcher(Normalizer.normalize(text, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT));
-        while (matcher.find()) result.merge(matcher.group(), weight, Double::sum);
+        for (var token : InterestText.tokens(text)) result.merge(token, weight, Double::sum);
     }
 
     private record Scored(VideoMetadata video, double score, List<String> signals) { }
