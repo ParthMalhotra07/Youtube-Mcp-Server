@@ -23,7 +23,7 @@ Run all tests with `./mvnw test` (Windows: `.\mvnw.cmd test`).
 - Day 1 (done): request validation, metadata models, source states, and provider interface.
 - Day 2 (done): OAuth-authorised source retrieval, API error handling, and quota checks.
 - Day 3 (done): interest profile, deterministic metadata ranking, and profile explanations.
-- Day 4: candidate discovery, MCP tool integration, workflow tests, and usage documentation.
+- Day 4 (done): candidate discovery, MCP tool integration, workflow tests, and usage documentation.
 
 ## Requirement boundaries
 
@@ -31,11 +31,20 @@ This feature targets FR-07 through FR-09. Profiles weight liked-video metadata,
 playlist metadata, and subscribed channel metadata, while retaining explicit
 source-coverage disclosures. Candidate ranking combines title/description/tag
 term cosine similarity with category and channel matches. Results include the
-matched signals, are deterministic for tied scores, and omit already liked or
-playlist videos. A supplied topic can form a clearly labelled non-personalised
-profile only when account sources contain no usable signals. These are local
-metadata scores, not official YouTube recommendations, and do not use watch
-history or viewing duration.
+matched signals and the account source for each signal, are deterministic for
+tied scores, and omit already liked or playlist videos. A supplied topic can
+form a clearly labelled non-personalised profile only when account sources
+contain no usable signals. These are local metadata scores, not official YouTube
+recommendations, and do not use watch history or viewing duration.
+
+Profile text ignores URLs, email addresses, common filler and promotional terms.
+Terms are counted once per metadata field so repeated keyword stuffing does not
+inflate a single field. Liked video titles and tags have the strongest weight;
+playlist titles and tags are weighted lower, and subscription titles lower again.
+Video descriptions are capped at 40 distinct terms and weighted at one quarter
+of their source; subscription descriptions are capped at 30 terms and weighted
+at 0.2. Each recommendation's `profileSignalSources` maps a matched term,
+category, or channel signal to `liked videos`, `playlists`, or `subscriptions`.
 
 Provider implementations resolve the connected account through the OAuth layer.
 An account ID supplied by an MCP caller is not proof of consent. For the local
