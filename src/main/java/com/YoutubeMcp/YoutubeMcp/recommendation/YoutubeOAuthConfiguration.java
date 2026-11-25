@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.client.authentication.OAuth2Authentic
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -37,13 +38,20 @@ public class YoutubeOAuthConfiguration {
     }
 
     @Bean
-    YoutubeTokenSource youtubeTokenSource(OAuth2AuthorizedClientManager manager) {
-        return new GoogleYoutubeTokenSource(manager, Clock.systemUTC());
+    YoutubeTokenSource youtubeTokenSource(OAuth2AuthorizedClientManager manager,
+                                         ConnectedYoutubeAccount connectedAccount) {
+        return new GoogleYoutubeTokenSource(manager, Clock.systemUTC(), connectedAccount);
     }
 
     @Bean
-    AuthenticationSuccessHandler youtubeLoginSuccessHandler() {
+    ConnectedYoutubeAccount connectedYoutubeAccount() {
+        return new ConnectedYoutubeAccount();
+    }
+
+    @Bean
+    AuthenticationSuccessHandler youtubeLoginSuccessHandler(ConnectedYoutubeAccount connectedAccount) {
         return (request, response, authentication) -> {
+            connectedAccount.connect(authentication.getName());
             response.setStatus(200);
             response.setContentType("text/plain;charset=UTF-8");
             response.setHeader("Cache-Control", "no-store");
@@ -77,15 +85,20 @@ public class YoutubeOAuthConfiguration {
     @Bean
     SecurityFilterChain youtubeSecurity(HttpSecurity http, ClientRegistrationRepository registrations,
                                         OAuth2AuthorizedClientService clients,
+                                        ConnectedYoutubeAccount connectedAccount,
                                         AuthenticationSuccessHandler youtubeLoginSuccessHandler,
-                                        AuthenticationFailureHandler youtubeLoginFailureHandler) throws Exception {
+                                        AuthenticationFailureHandler youtubeLoginFailureHandler,
+                                        @org.springframework.beans.factory.annotation.Value("${YOUTUBE_MCP_TOKEN:}") String mcpToken)
+            throws Exception {
         var resolver = new DefaultOAuth2AuthorizationRequestResolver(registrations, "/oauth2/authorization");
         resolver.setAuthorizationRequestCustomizer(builder -> builder.additionalParameters(params -> {
             params.put("access_type", "offline");
             params.put("prompt", "consent");
         }));
+        http.addFilterBefore(new McpBearerTokenFilter(mcpToken), AnonymousAuthenticationFilter.class);
         http.authorizeHttpRequests(auth -> auth
                 .requestMatchers("/oauth2/**", "/login/**").permitAll().anyRequest().authenticated())
+            .csrf(csrf -> csrf.ignoringRequestMatchers("/mcp"))
             .requestCache(cache -> cache.disable())
             .oauth2Login(login -> login.authorizedClientService(clients)
                 .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(resolver))
@@ -94,6 +107,7 @@ public class YoutubeOAuthConfiguration {
             .logout(logout -> logout.addLogoutHandler((request, response, authentication) -> {
                 if (authentication instanceof OAuth2AuthenticationToken oauth) {
                     clients.removeAuthorizedClient(oauth.getAuthorizedClientRegistrationId(), oauth.getName());
+                    connectedAccount.disconnect(oauth.getName());
                 }
             }).logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)));
         // CSRF remains enabled, including on POST /logout.

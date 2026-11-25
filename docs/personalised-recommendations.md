@@ -37,8 +37,10 @@ profile only when account sources contain no usable signals. These are local
 metadata scores, not official YouTube recommendations, and do not use watch
 history or viewing duration.
 
-Provider implementations must resolve the current authenticated account through
-the OAuth layer. An account ID supplied by an MCP caller is not proof of consent.
+Provider implementations resolve the connected account through the OAuth layer.
+An account ID supplied by an MCP caller is not proof of consent. For the local
+MCP client, a per-run bearer token authenticates the client; Google consent is
+still required separately in the browser.
 Mark results PARTIAL when pagination caps, inaccessible playlist items, or other
 retrieval gaps limit coverage. Authentication and quota failures require explicit
 errors rather than a successful empty result. Never return tokens or raw API error
@@ -50,19 +52,34 @@ bodies containing account data in user-facing errors.
    OAuth consent screen and add the demo account as a test user when using Testing
    mode. Use the same project for the team's API quota.
 2. Create an OAuth **Web application** client with the authorised redirect URI for the chosen port. If Docker occupies 8080, add `http://localhost:8081/login/oauth2/code/google` and use `scripts/start-youtube.ps1`.
-3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in your local environment.
-   Do not put their values in Git, chat, screenshots, or committed properties.
-4. For the 8081 setup, run `powershell -ExecutionPolicy Bypass -File .\scripts\start-youtube.ps1`. It prompts for the client ID and reads the secret without echoing it.
-5. Open `http://localhost:8080/oauth2/authorization/google` in a browser and consent.
-   Successful login displays a plain-text confirmation. The profile requests `openid` for account
-   identity and `youtube.readonly` for reads; offline consent allows refresh.
-6. The reader bean is ready for a service running under that authenticated Spring
-   Security context. A separate terminal or MCP client does not inherit a browser's
-   session. Connecting the MCP client's authenticated requests is Day 4 work.
-7. To disconnect, open `http://localhost:8080/logout` and use Spring's confirmation
-   form. POST `/logout` requires CSRF protection. Logout deletes the current
-   account's locally held tokens and invalidates the session; other accounts are
-   unaffected. Google-side app consent can also be removed in Google Account settings.
+3. Run `powershell -ExecutionPolicy Bypass -File .\scripts\start-youtube.ps1`.
+   It prompts for the client ID and reads the secret without echoing it. The
+   launcher binds to `127.0.0.1` and prints a random local MCP bearer token.
+   Keep the server terminal open while using the tool.
+4. Add this server entry to Antigravity's `mcp_config.json`, replacing `<token>`
+   with the token printed by the launcher:
+
+   ```json
+   {
+     "mcpServers": {
+       "youtube-recommendations": {
+         "serverUrl": "http://localhost:8081/mcp",
+         "headers": {
+           "Authorization": "Bearer <token>"
+         }
+       }
+     }
+   }
+   ```
+
+   Merge the entry into an existing `mcpServers` object instead of replacing
+   other servers. Reload the server in Antigravity after saving.
+5. Open `http://localhost:8081/oauth2/authorization/google` in a browser and
+   consent. Successful login displays a plain-text confirmation. The profile
+   requests `openid` and `youtube.readonly`; offline consent allows refresh.
+6. Restarting the app clears the bearer token and connected account from memory.
+   Run the launcher again and sign in again after each restart. To disconnect,
+   open `http://localhost:8081/logout` in the signed-in browser.
 
 Tokens stay in process memory via `InMemoryOAuth2AuthorizedClientService`; they
 are never written to disk. Restarting requires reconnecting. Access-token refresh
@@ -72,9 +89,9 @@ Google refresh tokens may expire after seven days; reconnect when prompted.
 Sessions expire after 30 minutes of inactivity. Explicit logout or server shutdown
 deletes locally retained credentials; session expiry alone is not a token-store purge.
 
-The `youtube` profile binds to loopback for this local demo. The ordinary profile
-still builds and tests without Google credentials. No live account data or secrets
-are required by the automated suite.
+The launcher binds the `youtube` profile to loopback for this local demo. The
+ordinary profile still builds and tests without Google credentials. No live
+account data or secrets are required by the automated suite.
 
 ## Reads, limits, and quota
 
