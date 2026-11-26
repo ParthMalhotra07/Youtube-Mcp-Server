@@ -10,6 +10,11 @@ import java.util.List;
  */
 public final class Ranker {
 
+    /** Most results one request can return (SRS: maxResults 1 to 50). */
+    public static final int MAX_RESULTS = 50;
+    /** Results returned when the caller does not say how many. */
+    public static final int DEFAULT_RESULTS = 10;
+
     static final Comparator<ScoredVideo> ORDER = Comparator
             .comparingDouble(ScoredVideo::score).reversed()
             .thenComparing(s -> s.video().publishedAt(), Comparator.nullsLast(Comparator.<Instant>reverseOrder()))
@@ -18,7 +23,12 @@ public final class Ranker {
     private Ranker() {
     }
 
+    /**
+     * @param limit how many results to keep; values outside 1 to {@value #MAX_RESULTS} are clamped,
+     *              so a caller can never ask for an unbounded list
+     */
     public static List<ScoredVideo> rank(List<ScoredVideo> scored, int limit) {
-        return scored.stream().sorted(ORDER).limit(limit).toList();
+        int bounded = Math.max(1, Math.min(limit, MAX_RESULTS));
+        return scored.stream().sorted(ORDER).limit(bounded).toList();
     }
 }
