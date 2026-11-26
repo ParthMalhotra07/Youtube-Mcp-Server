@@ -6,23 +6,39 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
  * Scores how similar each candidate is to the source video, from metadata only (the YouTube API
  * offers no related-videos endpoint). The score is a weighted sum of five signals:
  * TF-IDF cosine of the text, tag overlap, same category, same channel and closeness in length.
+ *
+ * <p>Inputs are bounded so one request cannot make scoring expensive: at most
+ * {@value #MAX_SCORED_CANDIDATES} candidates are scored (the rest are ignored) and at most
+ * {@value #MAX_TAGS_PER_VIDEO} tags per video are compared. Text length is already bounded by
+ * {@link TextNormalizer} and {@link MetadataSanitizer}.
  */
 public final class SimilarityScorer {
+
+    static final int MAX_SCORED_CANDIDATES = 200;
+    static final int MAX_TAGS_PER_VIDEO = 50;
 
     private final ScoringWeights weights;
 
     public SimilarityScorer(ScoringWeights weights) {
-        this.weights = weights;
+        this.weights = Objects.requireNonNull(weights, "weights");
+    }
+
+    public ScoringWeights weights() {
+        return weights;
     }
 
     /** Scores every candidate. TF-IDF is fitted on the source plus all candidates together. */
-    public List<ScoredVideo> score(VideoMetadata source, List<VideoMetadata> candidates) {
+    public List<ScoredVideo> score(VideoMetadata source, List<VideoMetadata> allCandidates) {
+        List<VideoMetadata> candidates = allCandidates.size() > MAX_SCORED_CANDIDATES
+                ? allCandidates.subList(0, MAX_SCORED_CANDIDATES)
+                : allCandidates;
         List<Map<String, Double>> corpus = new ArrayList<>();
         corpus.add(DocumentTerms.weightedTerms(source));
         for (VideoMetadata candidate : candidates) {
@@ -58,6 +74,9 @@ public final class SimilarityScorer {
     private static Set<String> normalizedTags(VideoMetadata video) {
         Set<String> tags = new HashSet<>();
         for (String tag : video.tags()) {
+            if (tags.size() == MAX_TAGS_PER_VIDEO) {
+                break;
+            }
             tags.add(tag.trim().toLowerCase(Locale.ROOT));
         }
         return tags;
