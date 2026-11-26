@@ -9,8 +9,14 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({YouTubeProperties.class, QuotaProperties.class})
+@EnableConfigurationProperties({YouTubeProperties.class, QuotaProperties.class, SimilarityProperties.class})
 class SimilarVideoConfiguration {
+
+    /** Scorer with the configured weights; invalid weights have already stopped startup. */
+    @Bean
+    SimilarityScorer similarityScorer(SimilarityProperties properties) {
+        return new SimilarityScorer(properties.toWeights());
+    }
 
     /**
      * API-key credentials from {@code YOUTUBE_API_KEY}. Startup fails fast if the key is
