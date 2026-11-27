@@ -18,9 +18,10 @@ import tools.jackson.databind.json.JsonMapper;
  * (it reads from YouTube). Transport security for {@code /mcp} (localhost binding and a bearer
  * token) is shared by all tools and set up once for the whole server, not per tool.
  *
- * <p><b>Never throws.</b> A failure is returned as an MCP tool result with {@code isError: true} and
- * a JSON body {@code {"error": {"code": "...", "message": "..."}}}, which is how MCP expects tool
- * errors to be reported, so the AI client can explain the problem to the user.
+ * <p><b>Never throws.</b> Every response states its outcome in a {@code status} field. A failure is
+ * returned as an MCP tool result with {@code isError: true} and a JSON body
+ * {@code {"status": "failure", "error": {"code": "...", "message": "..."}}}, which is how MCP expects
+ * tool errors to be reported, so the AI client can explain the problem to the user.
  */
 @Component
 public class SimilarVideosTool {
@@ -57,7 +58,6 @@ public class SimilarVideosTool {
                 case ServiceResult.Failure<SimilarVideoResult>(ErrorCode code, String message) -> failure(code, message);
             };
         } catch (RuntimeException e) {
-            // Last line of defence: even a bug here must not escape as an exception.
             log.error("Unexpected failure in find_similar_videos: {}", LogRedaction.describe(e));
             return failure(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message());
         }
@@ -74,8 +74,11 @@ public class SimilarVideosTool {
         Map<String, Object> error = new LinkedHashMap<>();
         error.put("code", code.name());
         error.put("message", message);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("status", SimilarVideoResult.STATUS_FAILURE);
+        body.put("error", error);
         return McpSchema.CallToolResult.builder()
-                .addTextContent(JSON.writeValueAsString(Map.of("error", error)))
+                .addTextContent(JSON.writeValueAsString(body))
                 .isError(true)
                 .build();
     }
