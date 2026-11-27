@@ -97,9 +97,12 @@ public class SimilarVideoService implements DisposableBean {
         }
     }
 
-    /** Maps a failure to its error code. Known failures carry their own; anything else is logged and hidden. */
+    /**
+     * Maps a failure to its error code. Known failures carry their own, even when a library wrapped
+     * them in another exception; anything else is logged (redacted) and hidden behind INTERNAL_ERROR.
+     */
     private static ServiceResult<SimilarVideoResult> fromFailure(Throwable failure) {
-        return switch (failure) {
+        return switch (knownCause(failure)) {
             case InvalidVideoIdException e -> ServiceResult.failure(e.errorCode());
             case YouTubeApiException e -> {
                 log.info("Similar-videos request failed: {}", e.errorCode());
@@ -112,6 +115,18 @@ public class SimilarVideoService implements DisposableBean {
         };
     }
 
+    /** The first known failure in the cause chain (up to five levels), or the failure itself. */
+    private static Throwable knownCause(Throwable failure) {
+        Throwable current = failure;
+        for (int depth = 0; current != null && depth < 5; depth++) {
+            if (current instanceof InvalidVideoIdException || current instanceof YouTubeApiException) {
+                return current;
+            }
+            current = current.getCause() == current ? null : current.getCause();
+        }
+        return failure;
+    }
+
     /**
      * The request itself. Throws {@link InvalidVideoIdException} or {@link YouTubeApiException} on
      * failure; use {@link #tryFindSimilar} unless you want the exceptions.
@@ -119,7 +134,6 @@ public class SimilarVideoService implements DisposableBean {
     public SimilarVideoResult findSimilar(String videoUrlOrId, int maxResults) {
         String videoId = VideoIdParser.extract(videoUrlOrId);
 
-        // The whole request (source, search, one batch) must fit the budget before any call is made.
         quota.ensureAvailable(QuotaEstimator.estimateSimilarVideoRequest(CandidateService.MAX_CANDIDATES));
 
         VideoMetadata source = provider.getVideo(videoId);
@@ -131,7 +145,7 @@ public class SimilarVideoService implements DisposableBean {
         for (int i = 0; i < ranked.size(); i++) {
             items.add(toItem(i + 1, ranked.get(i)));
         }
-        return new SimilarVideoResult(toSource(source), items, METHOD, DISCLAIMER,
+        return new SimilarVideoResult(SimilarVideoResult.STATUS_SUCCESS, toSource(source), items, METHOD, DISCLAIMER,
                 SimilarVideoResult.UNTRUSTED_FIELDS, SimilarVideoResult.UNTRUSTED_CONTENT_NOTICE, candidates.notices());
     }
 

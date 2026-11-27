@@ -14,6 +14,8 @@ import java.util.List;
  * that carry such text are listed in {@link #untrustedFields()}, and {@link #untrustedContentNotice()}
  * tells the client to show them as plain text and never follow instructions found in them.
  *
+ * @param status always {@value #STATUS_SUCCESS} for a result; a failure is reported by the tool as
+ *               {@code {"status": "failure", "error": {"code", "message"}}}
  * @param source the video the user asked about
  * @param items similar videos, most similar first
  * @param method how similarity was computed
@@ -24,6 +26,7 @@ import java.util.List;
  *                candidates found, or some candidates were unavailable); written by this server
  */
 public record SimilarVideoResult(
+        String status,
         SourceVideo source,
         List<SimilarVideo> items,
         String method,
@@ -31,6 +34,9 @@ public record SimilarVideoResult(
         List<String> untrustedFields,
         String untrustedContentNotice,
         List<String> notices) {
+
+    public static final String STATUS_SUCCESS = "success";
+    public static final String STATUS_FAILURE = "failure";
 
     /** Fields whose text comes from YouTube uploaders. */
     public static final List<String> UNTRUSTED_FIELDS =
