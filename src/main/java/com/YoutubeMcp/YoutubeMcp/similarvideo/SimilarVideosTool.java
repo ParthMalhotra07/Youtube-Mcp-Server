@@ -58,7 +58,7 @@ public class SimilarVideosTool {
             };
         } catch (RuntimeException e) {
             // Last line of defence: even a bug here must not escape as an exception.
-            log.error("Unexpected failure in find_similar_videos", e);
+            log.error("Unexpected failure in find_similar_videos: {}", LogRedaction.describe(e));
             return failure(ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.message());
         }
     }

@@ -27,7 +27,19 @@ public class YouTubeApiProvider implements YouTubeProvider {
     private static final String SEARCH_FIELDS = "items(id(videoId))";
     private static final Set<String> QUOTA_REASONS = Set.of("quotaExceeded", "dailyLimitExceeded");
     private static final Set<String> RATE_REASONS = Set.of("rateLimitExceeded", "userRateLimitExceeded");
-    private static final Set<String> KEY_REASONS = Set.of("keyInvalid", "keyExpired", "badRequest.keyInvalid");
+    /*
+     * Google reports why a key was refused in two places: the classic error.errors[].reason and the newer
+     * error.details[].reason (ErrorInfo). Both are read. The reason names are from Google's documentation and
+     * error samples and are confirmed only once a live call fails for that reason.
+     */
+    private static final Set<String> KEY_REASONS =
+            Set.of("keyInvalid", "keyExpired", "badRequest.keyInvalid", "API_KEY_INVALID", "API_KEY_EXPIRED");
+    private static final Set<String> KEY_RESTRICTED_REASONS = Set.of("ipRefererBlocked", "API_KEY_SERVICE_BLOCKED",
+            "API_KEY_IP_ADDRESS_BLOCKED", "API_KEY_HTTP_REFERRER_BLOCKED", "API_KEY_ANDROID_APP_BLOCKED",
+            "API_KEY_IOS_APP_BLOCKED");
+    private static final Set<String> NOT_ENABLED_REASONS = Set.of("accessNotConfigured", "SERVICE_DISABLED");
+    private static final Set<String> AUTH_REASONS = Set.of("authError", "unauthorized", "ACCESS_TOKEN_EXPIRED",
+            "CREDENTIALS_MISSING");
     /** Parameters that carry outside text (search text, ids) and so are always strictly encoded. */
     private static final Set<String> ENCODED_PARAMS = Set.of("q", "id");
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
@@ -140,9 +152,15 @@ public class YouTubeApiProvider implements YouTubeProvider {
             code = ErrorCode.RATE_LIMITED;
         } else if (reasons.stream().anyMatch(KEY_REASONS::contains)) {
             code = ErrorCode.API_KEY_INVALID;
+        } else if (reasons.stream().anyMatch(KEY_RESTRICTED_REASONS::contains)) {
+            code = ErrorCode.API_KEY_RESTRICTED;
+        } else if (reasons.stream().anyMatch(NOT_ENABLED_REASONS::contains)) {
+            code = ErrorCode.API_NOT_ENABLED;
+        } else if (status == 401 || reasons.stream().anyMatch(AUTH_REASONS::contains)) {
+            code = ErrorCode.AUTHENTICATION_FAILED;
         } else if (status == 404) {
             code = ErrorCode.VIDEO_UNAVAILABLE;
-        } else if (status == 401 || status == 403) {
+        } else if (status == 403) {
             code = ErrorCode.ACCESS_DENIED;
         } else if (status == 400) {
             code = ErrorCode.BAD_REQUEST;
@@ -157,11 +175,15 @@ public class YouTubeApiProvider implements YouTubeProvider {
     private static Set<String> reasons(String body) {
         Set<String> reasons = new HashSet<>();
         try {
-            for (JsonNode error : MAPPER.readTree(body).path("error").path("errors")) {
-                reasons.add(error.path("reason").asString(""));
+            JsonNode error = MAPPER.readTree(body).path("error");
+            for (JsonNode item : error.path("errors")) {
+                reasons.add(item.path("reason").asString(""));
             }
-        } catch (RuntimeException ignored) {
-            // body is not JSON: fall back to the status code alone
+            for (JsonNode detail : error.path("details")) {
+                reasons.add(detail.path("reason").asString(""));
+            }
+        } catch (RuntimeException notJson) {
+            return Set.of();
         }
         return reasons;
     }

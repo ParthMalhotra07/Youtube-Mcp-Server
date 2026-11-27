@@ -29,6 +29,7 @@ class SimilarVideoConfiguration {
             throw new IllegalStateException(
                     "YouTube API key is not configured. Set the YOUTUBE_API_KEY environment variable.");
         }
+        LogRedaction.registerSecret(properties.apiKey());
         return new ApiKeyCredentials(properties.apiKey());
     }
 
