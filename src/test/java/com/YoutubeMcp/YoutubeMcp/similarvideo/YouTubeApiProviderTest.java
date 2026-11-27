@@ -138,7 +138,7 @@ class YouTubeApiProviderTest {
             "FORBIDDEN, forbidden, ACCESS_DENIED",
             "BAD_REQUEST, key_invalid, API_KEY_INVALID",
             "BAD_REQUEST, bad_request, BAD_REQUEST",
-            "UNAUTHORIZED, forbidden, ACCESS_DENIED",
+            "UNAUTHORIZED, forbidden, AUTHENTICATION_FAILED",
             "NOT_FOUND, bad_request, VIDEO_UNAVAILABLE",
             "TOO_MANY_REQUESTS, bad_request, RATE_LIMITED",
             "INTERNAL_SERVER_ERROR, bad_request, UPSTREAM_UNAVAILABLE",

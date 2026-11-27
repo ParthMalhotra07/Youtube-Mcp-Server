@@ -79,7 +79,7 @@ public class SimilarVideoService implements DisposableBean {
         try {
             work = executor.submit(() -> findSimilar(videoUrlOrId, limit));
         } catch (RuntimeException e) {
-            log.error("Could not start a similar-videos request", e);
+            log.error("Could not start a similar-videos request: {}", LogRedaction.describe(e));
             return ServiceResult.failure(ErrorCode.INTERNAL_ERROR);
         }
         try {
@@ -106,7 +106,7 @@ public class SimilarVideoService implements DisposableBean {
                 yield ServiceResult.failure(e.errorCode());
             }
             case null, default -> {
-                log.error("Unexpected failure in a similar-videos request", failure);
+                log.error("Unexpected failure in a similar-videos request: {}", LogRedaction.describe(failure));
                 yield ServiceResult.failure(ErrorCode.INTERNAL_ERROR);
             }
         };
