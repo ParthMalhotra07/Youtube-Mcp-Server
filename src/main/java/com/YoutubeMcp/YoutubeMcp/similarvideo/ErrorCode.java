@@ -11,7 +11,15 @@ public enum ErrorCode {
     QUOTA_EXCEEDED("The YouTube API daily quota is used up. Try again after it resets."),
     QUOTA_BUDGET_EXCEEDED("This request would exceed the server's daily YouTube API quota budget. Try again after it resets."),
     RATE_LIMITED("YouTube is rate limiting requests. Try again shortly."),
-    API_KEY_INVALID("The YouTube API key was rejected. Check YOUTUBE_API_KEY and its restrictions."),
+    API_KEY_INVALID("The server's YouTube API key was rejected as invalid or expired. The server administrator "
+            + "must set a valid key in YOUTUBE_API_KEY."),
+    API_KEY_RESTRICTED("The server's YouTube API key is not allowed to make this request because of its API or "
+            + "application restrictions. The server administrator must allow YouTube Data API v3 for this key "
+            + "and this server."),
+    API_NOT_ENABLED("YouTube Data API v3 is not enabled for the server's Google Cloud project. The server "
+            + "administrator must enable it."),
+    AUTHENTICATION_FAILED("YouTube rejected the server's credentials as missing, invalid or expired. The server "
+            + "administrator must reconfigure them."),
     ACCESS_DENIED("YouTube denied access to this request."),
     BAD_REQUEST("YouTube rejected the request as invalid."),
     UPSTREAM_UNAVAILABLE("YouTube is temporarily unavailable. Try again later."),
