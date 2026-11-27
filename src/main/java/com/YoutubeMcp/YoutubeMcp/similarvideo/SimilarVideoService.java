@@ -13,8 +13,10 @@ import org.springframework.stereotype.Service;
 public class SimilarVideoService {
 
     static final String METHOD = "metadata-tfidf-weighted-v1";
-    static final String DISCLAIMER = "Similarity is computed from public video metadata (title, tags, description, "
-            + "category, channel and length). These are not YouTube's own related or recommended videos.";
+    /** BR-04: say plainly what the results are and are not. */
+    static final String DISCLAIMER = "Metadata-based similarity, not YouTube's related videos. Similarity is "
+            + "computed by this server from public video metadata (title, tags, description, category, channel "
+            + "and length); YouTube's own related or recommended videos are not available through its API.";
 
     private final YouTubeProvider provider;
     private final CandidateService candidateService;
@@ -46,7 +48,8 @@ public class SimilarVideoService {
         for (int i = 0; i < ranked.size(); i++) {
             items.add(toItem(i + 1, ranked.get(i)));
         }
-        return new SimilarVideoResult(toSource(source), items, METHOD, DISCLAIMER, candidates.notices());
+        return new SimilarVideoResult(toSource(source), items, METHOD, DISCLAIMER,
+                SimilarVideoResult.UNTRUSTED_FIELDS, SimilarVideoResult.UNTRUSTED_CONTENT_NOTICE, candidates.notices());
     }
 
     private static SimilarVideoResult.SourceVideo toSource(VideoMetadata video) {
