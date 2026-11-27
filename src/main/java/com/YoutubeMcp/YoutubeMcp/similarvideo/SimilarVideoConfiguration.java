@@ -9,7 +9,8 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({YouTubeProperties.class, QuotaProperties.class, SimilarityProperties.class})
+@EnableConfigurationProperties({YouTubeProperties.class, QuotaProperties.class, SimilarityProperties.class,
+        CacheProperties.class})
 class SimilarVideoConfiguration {
 
     /** Scorer with the configured weights; invalid weights have already stopped startup. */
@@ -43,7 +44,8 @@ class SimilarVideoConfiguration {
      * tracker (charges or refuses every call, including each retry), then the real API client.
      */
     @Bean
-    YouTubeProvider youTubeProvider(YouTubeCredentials credentials, YouTubeProperties properties, QuotaTracker quota) {
+    YouTubeProvider youTubeProvider(YouTubeCredentials credentials, YouTubeProperties properties, QuotaTracker quota,
+            CacheProperties cache) {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(properties.readTimeout());
@@ -53,6 +55,6 @@ class SimilarVideoConfiguration {
                 .requestInterceptor(new CredentialsInterceptor(credentials))
                 .build();
         YouTubeProvider charged = new QuotaTrackingProvider(new YouTubeApiProvider(client), quota);
-        return new CachingYouTubeProvider(new RetryingYouTubeProvider(charged), CachingYouTubeProvider.DEFAULT_TTL);
+        return new CachingYouTubeProvider(new RetryingYouTubeProvider(charged), cache);
     }
 }

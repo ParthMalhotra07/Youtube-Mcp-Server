@@ -97,9 +97,12 @@ public class SimilarVideoService implements DisposableBean {
         }
     }
 
-    /** Maps a failure to its error code. Known failures carry their own; anything else is logged and hidden. */
+    /**
+     * Maps a failure to its error code. Known failures carry their own, even when a library wrapped
+     * them in another exception; anything else is logged (redacted) and hidden behind INTERNAL_ERROR.
+     */
     private static ServiceResult<SimilarVideoResult> fromFailure(Throwable failure) {
-        return switch (failure) {
+        return switch (knownCause(failure)) {
             case InvalidVideoIdException e -> ServiceResult.failure(e.errorCode());
             case YouTubeApiException e -> {
                 log.info("Similar-videos request failed: {}", e.errorCode());
@@ -110,6 +113,18 @@ public class SimilarVideoService implements DisposableBean {
                 yield ServiceResult.failure(ErrorCode.INTERNAL_ERROR);
             }
         };
+    }
+
+    /** The first known failure in the cause chain (up to five levels), or the failure itself. */
+    private static Throwable knownCause(Throwable failure) {
+        Throwable current = failure;
+        for (int depth = 0; current != null && depth < 5; depth++) {
+            if (current instanceof InvalidVideoIdException || current instanceof YouTubeApiException) {
+                return current;
+            }
+            current = current.getCause() == current ? null : current.getCause();
+        }
+        return failure;
     }
 
     /**
