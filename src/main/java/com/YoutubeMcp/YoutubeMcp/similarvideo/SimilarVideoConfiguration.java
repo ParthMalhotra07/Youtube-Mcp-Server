@@ -37,7 +37,10 @@ class SimilarVideoConfiguration {
         return new QuotaTracker(properties.dailyBudget(), Clock.systemUTC());
     }
 
-    /** Every call to the API passes through the quota tracker. */
+    /**
+     * Provider layers, outermost first: cache (a hit is free), retry (429 and 5xx only), quota
+     * tracker (charges or refuses every call, including each retry), then the real API client.
+     */
     @Bean
     YouTubeProvider youTubeProvider(YouTubeCredentials credentials, YouTubeProperties properties, QuotaTracker quota) {
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
@@ -48,6 +51,7 @@ class SimilarVideoConfiguration {
                 .requestFactory(requestFactory)
                 .requestInterceptor(new CredentialsInterceptor(credentials))
                 .build();
-        return new QuotaTrackingProvider(new YouTubeApiProvider(client), quota);
+        YouTubeProvider charged = new QuotaTrackingProvider(new YouTubeApiProvider(client), quota);
+        return new CachingYouTubeProvider(new RetryingYouTubeProvider(charged), CachingYouTubeProvider.DEFAULT_TTL);
     }
 }

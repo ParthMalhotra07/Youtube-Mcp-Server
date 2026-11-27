@@ -59,7 +59,7 @@ class YouTubePropertiesTest {
         QuotaTracker quota = new QuotaTracker(10_000, java.time.Clock.systemUTC());
 
         assertThat(configuration.youTubeProvider(configuration.youTubeCredentials(properties), properties, quota))
-                .isInstanceOf(QuotaTrackingProvider.class);
+                .isInstanceOf(CachingYouTubeProvider.class);
     }
 
     @Test
