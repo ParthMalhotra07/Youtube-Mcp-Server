@@ -17,7 +17,11 @@ public enum ErrorCode {
     UPSTREAM_UNAVAILABLE("YouTube is temporarily unavailable. Try again later."),
     NETWORK_ERROR("Could not reach YouTube (network error or timeout)."),
     INVALID_RESPONSE("YouTube returned a response that could not be understood."),
-    API_ERROR("YouTube returned an unexpected error.");
+    API_ERROR("YouTube returned an unexpected error."),
+
+    INVALID_MAX_RESULTS("maxResults must be a whole number from 1 to 50."),
+    RESPONSE_TIMEOUT("Finding similar videos took too long. Try again in a moment."),
+    INTERNAL_ERROR("Something went wrong while finding similar videos. Try again later.");
 
     private final String message;
 
