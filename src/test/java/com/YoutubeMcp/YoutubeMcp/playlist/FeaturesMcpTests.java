@@ -53,6 +53,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        "youtube.api-key=synthetic-feature-test-key",
         "spring.security.oauth2.client.registration.google.client-id=synthetic-client",
         "spring.security.oauth2.client.registration.google.client-secret=synthetic-secret",
         "YOUTUBE_MCP_TOKEN=synthetic-mcp-bearer"

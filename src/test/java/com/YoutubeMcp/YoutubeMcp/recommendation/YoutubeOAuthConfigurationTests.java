@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
+    "youtube.api-key=synthetic-feature-test-key",
     "spring.security.oauth2.client.registration.google.client-id=synthetic-client",
     "spring.security.oauth2.client.registration.google.client-secret=synthetic-secret"
 })

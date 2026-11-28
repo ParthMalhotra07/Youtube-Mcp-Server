@@ -31,6 +31,6 @@ Proposal data and write progress are stored locally at `.local/youtube-playlist-
 
 ## Verification and demo
 
-Run `bash ./mvnw test`. `FeaturesMcpTests` runs a real Streamable HTTP MCP client against the server using synthetic account credentials and a mocked YouTube transport. It checks date-based engagement reporting, approval and stale revisions, partial-write recovery, write scope, and the owner-only proposal resource. The seed-video step of [video-to-playlist](../skills/video-to-playlist/SKILL.md) uses `find_similar_videos` from the similar-video discovery branch. Demo that full skill after the team integrates the discovery tool.
+Run `bash ./mvnw test`. `FeaturesMcpTests` runs a real Streamable HTTP MCP client against the server using synthetic account credentials and a mocked YouTube transport. It checks date-based engagement reporting, approval and stale revisions, partial-write recovery, write scope, and the owner-only proposal resource. The seed-video step of [video-to-playlist](../skills/video-to-playlist/SKILL.md) uses `find_similar_videos` from the similar-video discovery branch. For a live demo of the full skill, run the integrated branches with the team’s `YOUTUBE_API_KEY` as well as the OAuth settings above.
 
 For the viva, show an engagement report with publication and addition counts, then propose a playlist, approve it in the browser, and create it from the MCP client. Explain how the saved revision and playlist prefix protect against stale approval and duplicate inserts.
