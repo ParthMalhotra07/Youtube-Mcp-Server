@@ -1,5 +1,6 @@
 package com.YoutubeMcp.YoutubeMcp.similarvideo;
 
+import java.text.Normalizer;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -9,22 +10,18 @@ import java.util.Set;
  * Builds the search text used to find candidate videos. YouTube has no related-videos
  * endpoint, so candidates come from a search on the source video's title terms and tags.
  * A missing title or tags simply contribute nothing.
+ *
+ * <p>Title words come from {@link TextNormalizer}, the same tokenizer the scorer uses, so search and
+ * scoring agree on what a word is (Unicode normalisation, links removed, joiners kept inside Hindi and
+ * Persian words). A few extra words that say nothing about a video's topic are also skipped.
  */
 public final class CandidateQueryBuilder {
 
     static final int MAX_TITLE_TERMS = 4;
     static final int MAX_TAGS = 5;
 
-    /**
-     * Anything that is not a letter, a combining mark or a digit. Marks must stay inside a word:
-     * in Hindi, Thai and many other scripts vowel signs are marks, so splitting on them cuts
-     * words into single letters.
-     */
-    private static final String WORD_SEPARATOR = "[^\\p{L}\\p{M}\\p{N}]+";
-
-    private static final Set<String> STOP_WORDS = Set.of(
-            "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "from", "by", "at",
-            "is", "how", "official", "video", "new");
+    /** Common in titles but useless for finding similar videos; English filler words are already removed. */
+    private static final Set<String> QUERY_STOP_WORDS = Set.of("official", "video", "new");
 
     private CandidateQueryBuilder() {
     }
@@ -33,12 +30,11 @@ public final class CandidateQueryBuilder {
         Set<String> terms = new LinkedHashSet<>();
 
         int titleTerms = 0;
-        String title = source.title() == null ? "" : source.title();
-        for (String word : title.toLowerCase(Locale.ROOT).split(WORD_SEPARATOR)) {
+        for (String word : TextNormalizer.tokenize(source.title())) {
             if (titleTerms == MAX_TITLE_TERMS) {
                 break;
             }
-            if (word.length() >= 2 && !STOP_WORDS.contains(word) && terms.add(word)) {
+            if (!QUERY_STOP_WORDS.contains(word) && terms.add(word)) {
                 titleTerms++;
             }
         }
@@ -49,7 +45,7 @@ public final class CandidateQueryBuilder {
             if (tagTerms == MAX_TAGS) {
                 break;
             }
-            String value = tag == null ? "" : tag.trim().toLowerCase(Locale.ROOT);
+            String value = tag == null ? "" : Normalizer.normalize(tag, Normalizer.Form.NFKC).strip().toLowerCase(Locale.ROOT);
             if (!value.isEmpty() && terms.add(value)) {
                 tagTerms++;
             }

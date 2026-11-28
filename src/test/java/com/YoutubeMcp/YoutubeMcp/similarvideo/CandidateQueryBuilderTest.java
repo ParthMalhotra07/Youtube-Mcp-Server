@@ -80,6 +80,48 @@ class CandidateQueryBuilderTest {
     }
 
     @Test
+    void keepsPersianTitleWordsWholeAcrossAZeroWidthNonJoiner() {
+        // Regression (Day 8): the query builder had its own word splitter that cut words at U+200C,
+        // the same defect the tokenizer had on Day 4. It now uses the shared tokenizer.
+        String word = "می‌خواهم";
+
+        assertThat(CandidateQueryBuilder.build(source(word, List.of()))).isEqualTo(word);
+    }
+
+    @Test
+    void keepsHindiConjunctsWithAZeroWidthJoinerWhole() {
+        String word = "क्‍षत्रिय";
+
+        assertThat(CandidateQueryBuilder.build(source(word, List.of()))).isEqualTo(word);
+    }
+
+    @Test
+    void linksInTheTitleDoNotBecomeSearchTerms() {
+        assertThat(CandidateQueryBuilder.build(source("Pasta https://example.com/x?y=1 www.foo.com", List.of())))
+                .isEqualTo("pasta");
+    }
+
+    @Test
+    void fullWidthTitleLettersAreSearchedAsPlainLetters() {
+        assertThat(CandidateQueryBuilder.build(source("Ｐａｓｔａ", List.of()))).isEqualTo("pasta");
+    }
+
+    @Test
+    void fullWidthTagsAreNormalisedToo() {
+        assertThat(CandidateQueryBuilder.build(source("", List.of("Ｐａｓｔａ")))).isEqualTo("pasta");
+    }
+
+    @Test
+    void searchAndScoringAgreeOnTitleWords() {
+        String title = "The Official Easy Pasta Video: Carbonara!";
+
+        List<String> scoringWords = TextNormalizer.tokenize(title);
+        String query = CandidateQueryBuilder.build(source(title, List.of()));
+
+        assertThat(scoringWords).containsSubsequence(List.of(query.split(" ")));
+    }
+
+    @Test
     void emptyTitleAndNoTagsGivesEmptyQuery() {
         assertThat(CandidateQueryBuilder.build(source("", List.of()))).isEmpty();
     }
