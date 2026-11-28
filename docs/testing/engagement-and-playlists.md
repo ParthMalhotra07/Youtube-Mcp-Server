@@ -11,7 +11,7 @@ Scope: SRS FR-03 and FR-10–18, with NFR-03 through NFR-07. The full requiremen
 | Explicit approval | An HTTP MCP test checks refusal before approval, owner-only access, CSRF protection, literal display of untrusted titles, and invalidation after a preview edit. Unit tests cover expiry, cancellation, and reload of persisted progress. |
 | Writes and failures | Mocked HTTP MCP tests cover missing Google authorization, missing YouTube channel, read-only consent, partial insertion, and ambiguous outcomes. A quota test verifies rejection before any provider call. A transport test verifies the official HTTPS write endpoint and bearer header. |
 
-Run `bash ./mvnw -B -ntp verify`. The feature checkout passed **84 tests** on 2026-11-28 after adding MCP regressions for missing Google authorization and for an account with no YouTube channel. The tests run without live Google credentials. Maven writes Surefire XML to `target/surefire-reports`.
+Run `bash ./mvnw -B -ntp verify`. The feature checkout passed **84 tests** on 2026-11-28 after adding MCP regressions for missing Google authorization and for an account with no YouTube channel. After integrating the current recommendations branch, **93 tests passed** on the feature branch. A temporary merge with the discovery branch reported **796 tests, zero failures, and two skips**. These automated checks use synthetic credentials and mocked YouTube responses. Maven writes Surefire XML to `target/surefire-reports`.
 
 ## Skill evidence
 
