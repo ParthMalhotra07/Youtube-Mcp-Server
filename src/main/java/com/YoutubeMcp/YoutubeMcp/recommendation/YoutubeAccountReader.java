@@ -16,11 +16,17 @@ public final class YoutubeAccountReader implements RecommendationProvider {
     private final YoutubeApi api;
     private final YoutubeTokenSource tokens;
     private final DailyQuotaBudget budget;
+    private final RecommendationCandidateCache candidateCache = new RecommendationCandidateCache();
 
     public YoutubeAccountReader(YoutubeApi api, YoutubeTokenSource tokens, DailyQuotaBudget budget) {
         this.api = api;
         this.tokens = tokens;
         this.budget = budget;
+    }
+
+    /** Clear cached public candidates when the connected account disconnects. */
+    public void clearCandidateCache() {
+        candidateCache.clear();
     }
 
     /** Reserve all source reads together before the first API call (max 9 units by default). */
@@ -185,6 +191,8 @@ public final class YoutubeAccountReader implements RecommendationProvider {
             var query = profile.terms().entrySet().stream()
                     .sorted(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
                     .limit(3).map(Map.Entry::getKey).collect(java.util.stream.Collectors.joining(" "));
+            var cached = candidateCache.find(query);
+            if (cached.isPresent()) return cached.get();
             var ids = new LinkedHashSet<String>();
             String next = null;
             boolean partial = false;
@@ -207,11 +215,15 @@ public final class YoutubeAccountReader implements RecommendationProvider {
                 if (next == null || ids.size() >= request.candidateLimit()) break;
                 if (page + 1 == request.maxPagesPerEndpoint()) partial = true;
             }
-            if (ids.isEmpty()) return List.of();
+            if (ids.isEmpty()) {
+                candidateCache.put(query, List.of());
+                return List.of();
+            }
             var fields = VIDEO_FIELDS;
             var response = get("videos", Map.of("part", "snippet,contentDetails", "id", String.join(",", ids), "fields", fields));
             var parsed = videos(items(response), partial);
             if (parsed.items().size() != ids.size()) partial = true;
+            candidateCache.put(query, parsed.items());
             return parsed.items();
         }
 

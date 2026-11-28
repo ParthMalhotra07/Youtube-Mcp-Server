@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 @Profile("youtube")
 public class RecommendationMcpTools {
     private static final int MAX_EXCLUDED_VIDEO_IDS = 50;
+    private static final int MAX_TOPIC_LENGTH = 500;
 
     private final YoutubeAccountReader reader;
 
@@ -29,6 +30,9 @@ public class RecommendationMcpTools {
             Integer maxResults,
             @McpToolParam(description = "Optional YouTube video IDs from earlier results to exclude (up to 50).", required = false)
             List<String> excludeVideoIds) {
+        if (topic != null && topic.length() > MAX_TOPIC_LENGTH) {
+            throw new IllegalArgumentException("topic must contain at most 500 characters");
+        }
         int results = maxResults == null ? 10 : maxResults;
         if (results < 1 || results > 10) {
             throw new IllegalArgumentException("maxResults must be between 1 and 10");
