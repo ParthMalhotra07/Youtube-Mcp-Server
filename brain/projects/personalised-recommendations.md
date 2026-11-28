@@ -12,6 +12,6 @@ The `feature/personalised-recommendations` branch implements authorised account-
 
 The feature uses OAuth-authorised likes, playlists, and subscriptions, then reports source coverage and the metadata signals that influenced each result. It does not claim access to watch history or viewing duration. The provider interface keeps YouTube reads mockable.
 
-The public candidate cache has a one-hour TTL, retains no raw query or account-source snapshot, and clears on logout. The daily quota ledger still reserves the workflow upper bound before API reads. The live OAuth demo, final issue/PR references, and human review remain pending.
+The public candidate cache has a one-hour TTL, retains no raw query or account-source snapshot, and clears on logout. The daily quota ledger still reserves the workflow upper bound before API reads. Tracking is linked to [issue #9](https://github.com/ParthMalhotra07/Youtube-Mcp-Server/issues/9) and [review PR #8](https://github.com/ParthMalhotra07/Youtube-Mcp-Server/pull/8). The live OAuth/MCP demo, team review, and the owner's review of this AI-assisted draft remain pending.
 
 **Draft note.** This note was generated with AI assistance and requires Parth's review, correction, and acceptance before it counts as that member's authored Second Brain contribution.
