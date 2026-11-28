@@ -10,6 +10,9 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+### Python validation scripts ###
+__pycache__/
+
 ### STS ###
 .apt_generated
 .classpath
@@ -37,6 +40,3 @@ build/
 
 ### VS Code ###
 .vscode/
-
-### Python validation scripts ###
-__pycache__/
