@@ -27,7 +27,14 @@ Run all tests with `./mvnw test` (Windows: `.\mvnw.cmd test`).
 
 ## Requirement boundaries
 
-This feature targets FR-07 through FR-09. Profiles weight liked-video metadata,
+See the [architecture sequence](design/personalised-recommendations.md),
+[profile and cache decision](adr/0007-personalised-recommendation-signals.md),
+[recommendations skill](../skills/personalised-recommendations/SKILL.md), and
+[traceability matrix](traceability/personalised-recommendations.md).
+
+This feature targets FR-07 through FR-09. MCP requests limit topics to 500
+characters, results to 1–10, and excluded prior video IDs to 50 valid IDs.
+Profiles weight liked-video metadata,
 playlist metadata, and subscribed channel metadata, while retaining explicit
 source-coverage disclosures. Candidate ranking combines title/description/tag
 term cosine similarity with category and channel matches. Results include the
@@ -39,11 +46,13 @@ the server does not store history. If exclusions remove the whole current
 candidate set, the response explains that the caller can exclude fewer IDs or
 try another topic.
 
-When account metadata has no searchable text, a supplied topic drives candidate
-discovery; available category or channel signals may still affect ranking. If no
-account signals are usable, the response labels the topic-based results
-non-personalised. These are local metadata scores, not official YouTube
-recommendations, and do not use watch history or viewing duration.
+When supplied, a topic constrains candidate discovery and candidates must match
+at least one searchable topic term. Account metadata then personalises ranking
+within that topic. Without a supplied topic, the strongest account-profile terms
+drive discovery. If no usable account signals exist, a supplied topic produces
+clearly labelled non-personalised suggestions. These are local metadata scores,
+not official YouTube recommendations, and do not use watch history or viewing
+duration.
 
 Profile text ignores URLs, email addresses, common filler and promotional terms.
 Terms are counted once per metadata field so repeated keyword stuffing does not
@@ -129,10 +138,13 @@ account data or secrets are required by the automated suite.
   limit, malformed response, and network errors propagate as safe typed errors.
   No retries or writes occur automatically. HTTP timeouts bound individual reads.
 
-Each list call used here costs one unit. The full source workflow reserves the
-upper bound `4 * maxPagesPerEndpoint + 1`, or **9 units** by default, before its
-first YouTube call. Individual source methods reserve their own upper bounds.
-The persistent ledger defaults to `.local/youtube-quota.properties`, which is
+Each list call used here costs one unit; each `search.list` call costs 100 units.
+Source retrieval reserves the upper bound `4 * maxPagesPerEndpoint + 1`, or **9
+units** by default. The recommendation workflow reserves that source bound plus
+the candidate-search bound (`100 * maxPagesPerEndpoint + 1`), or **210 units**
+by default, before its first YouTube call. Individual source methods reserve
+their own upper bounds. The persistent ledger defaults to
+`.local/youtube-quota.properties`, which is
 ignored by Git and contains only a Pacific-calendar date and estimated reserved
 units. It uses file locking and a replacement write. Corrupt/unwritable state
 fails closed; a server restart does not replenish the budget. A workflow crossing
@@ -144,12 +156,15 @@ the state file to obtain more quota. `YOUTUBE_DAILY_BUDGET` defaults to 10,000;
 `YOUTUBE_QUOTA_FILE` can choose a shared ledger for the same project. Usage by other
 programs is not visible locally: choose a smaller allocation when sharing a cloud
 project. Future features must use the same quota accounting, and add their costs
-before calling the API. This reservation covers source retrieval only, not future
-candidate searches.
+before calling the API. The recommendation reservation includes its candidate
+searches and batched candidate metadata lookup.
 
-No account metadata cache is retained between workflows. Snapshots are passed to
-the caller in memory; disconnect has no disk cache to purge. The global quota
-ledger remains on logout because usage belongs to the project, not the account.
+Account-source snapshots are not retained between workflows. Public candidate
+metadata is cached in process for one hour under a salted digest of the search
+query; neither raw profile text nor account-source data is stored in the cache.
+Logout clears this cache, and a process restart also discards it. No account data
+is written to a cache file. The global quota ledger remains on logout because
+usage belongs to the project, not the account.
 
 ## Verification
 

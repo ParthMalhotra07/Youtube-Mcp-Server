@@ -12,6 +12,9 @@ Open `brain/` as an Obsidian vault and start here. Use the same folders in a Mar
 
 ## Start here
 
+- [[projects/personalised-recommendations|Personalised recommendations]] links FR-07–09 to implementation, tests, and current evidence gaps. The note is an AI-assisted draft awaiting the feature owner's review.
+- [[projects/ai-session-personalised-recommendations|Recommendations AI session]] records the implementation and verification work.
+- [[resources/personalised-recommendations-profile|Recommendation profile signals]] distills the metadata and cache policy.
 - [[projects/engagement-and-playlists|Engagement analysis and playlist creation]] links FR-10–18 to research, implementation and test evidence.
 - [[areas/knowledge-base-maintenance|Knowledge base maintenance]] explains note intake, refinement and evidence-based queries.
 - [[resources/local-verification-and-ci|Local verification and CI]] describes the offline checks and the separate live smoke run.

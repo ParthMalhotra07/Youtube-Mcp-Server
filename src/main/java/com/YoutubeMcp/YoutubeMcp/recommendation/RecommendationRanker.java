@@ -15,13 +15,21 @@ public final class RecommendationRanker {
 
     public List<VideoRecommendation> rank(InterestProfile profile, AccountSources account,
                                           List<VideoMetadata> candidates, int limit) {
-        return rank(profile, account, candidates, limit, Set.of());
+        return rank(profile, account, candidates, limit, null, Set.of());
     }
 
     public List<VideoRecommendation> rank(InterestProfile profile, AccountSources account,
                                           List<VideoMetadata> candidates, int limit,
                                           Set<String> excludedVideoIds) {
+        return rank(profile, account, candidates, limit, null, excludedVideoIds);
+    }
+
+    public List<VideoRecommendation> rank(InterestProfile profile, AccountSources account,
+                                          List<VideoMetadata> candidates, int limit, String topic,
+                                          Set<String> excludedVideoIds) {
         if (limit < 1 || limit > 50) throw new IllegalArgumentException("limit must be between 1 and 50");
+        var topicTerms = topic == null || topic.isBlank() ? List.<String>of()
+                : List.copyOf(new LinkedHashSet<>(InterestText.tokens(topic)));
         var knownVideoIds = new HashSet<String>();
         account.likedVideos().items().forEach(video -> knownVideoIds.add(video.videoId()));
         account.playlistVideos().items().forEach(video -> knownVideoIds.add(video.videoId()));
@@ -31,7 +39,7 @@ public final class RecommendationRanker {
         for (var candidate : candidates) {
             if (knownVideoIds.contains(candidate.videoId()) || excludedVideoIds.contains(candidate.videoId())
                     || !unique.add(candidate.videoId())) continue;
-            var item = score(profile, candidate);
+            var item = score(profile, candidate, topicTerms);
             if (!item.signals().isEmpty()) scored.add(item);
         }
         scored.sort((left, right) -> {
@@ -66,20 +74,38 @@ public final class RecommendationRanker {
         return "unknown:" + video.videoId();
     }
 
-    private Scored score(InterestProfile profile, VideoMetadata video) {
+    private Scored score(InterestProfile profile, VideoMetadata video, List<String> topicTerms) {
         var candidateTerms = new HashMap<String, Double>();
         addTokens(video.title(), 2.0, candidateTerms);
         addTokens(video.description(), 1.0, candidateTerms);
         if (video.tags() != null) video.tags().forEach(tag -> addTokens(tag, 2.0, candidateTerms));
 
         double dot = 0;
-        double profileNorm = 0;
         double candidateNorm = 0;
-        for (double value : profile.terms().values()) profileNorm += value * value;
         for (double value : candidateTerms.values()) candidateNorm += value * value;
         var signals = new ArrayList<String>();
         var signalSources = new LinkedHashMap<String, List<String>>();
+        int matchedTopicTerms = 0;
+        for (var term : topicTerms) {
+            if (candidateTerms.containsKey(term)) {
+                matchedTopicTerms++;
+                String signal = "topic:" + term;
+                signals.add(signal);
+                signalSources.put(signal, List.of("supplied topic"));
+            }
+        }
+        if (!topicTerms.isEmpty() && matchedTopicTerms == 0) {
+            return new Scored(video, 0, List.of(), Map.of());
+        }
+
+        var accountTerms = new HashMap<String, Double>();
+        profile.terms().forEach((term, weight) -> {
+            var sources = profile.termSources().getOrDefault(term, List.of());
+            if (topicTerms.isEmpty() || !sources.equals(List.of("supplied topic"))) accountTerms.put(term, weight);
+        });
         for (var entry : profile.terms().entrySet()) {
+            var sources = profile.termSources().getOrDefault(entry.getKey(), List.of());
+            if (!topicTerms.isEmpty() && sources.equals(List.of("supplied topic"))) continue;
             var candidateWeight = candidateTerms.get(entry.getKey());
             if (candidateWeight != null) {
                 dot += entry.getValue() * candidateWeight;
@@ -88,6 +114,7 @@ public final class RecommendationRanker {
                 addSources(signalSources, signal, profile.termSources());
             }
         }
+        double profileNorm = accountTerms.values().stream().mapToDouble(value -> value * value).sum();
         double lexical = profileNorm == 0 || candidateNorm == 0 ? 0 : dot / Math.sqrt(profileNorm * candidateNorm);
 
         double categoryScore = 0;
@@ -105,12 +132,23 @@ public final class RecommendationRanker {
             addSources(signalSources, signal, profile.channelSources());
         }
 
-        double score = 0;
+        double profileScore = 0;
         double totalWeight = 0;
-        if (!profile.terms().isEmpty()) { score += lexical * 0.70; totalWeight += 0.70; }
-        if (!profile.categories().isEmpty()) { score += categoryScore * 0.15; totalWeight += 0.15; }
-        if (!profile.channels().isEmpty()) { score += channelScore * 0.15; totalWeight += 0.15; }
-        return new Scored(video, totalWeight == 0 ? 0 : score / totalWeight, List.copyOf(signals),
+        if (!accountTerms.isEmpty()) { profileScore += lexical * 0.70; totalWeight += 0.70; }
+        if (!profile.categories().isEmpty()) { profileScore += categoryScore * 0.15; totalWeight += 0.15; }
+        if (!profile.channels().isEmpty()) { profileScore += channelScore * 0.15; totalWeight += 0.15; }
+        profileScore = totalWeight == 0 ? 0 : profileScore / totalWeight;
+
+        double score;
+        if (topicTerms.isEmpty()) {
+            score = profileScore;
+        } else if (profile.personalised()) {
+            double topicCoverage = (double) matchedTopicTerms / topicTerms.size();
+            score = topicCoverage * 0.70 + profileScore * 0.30;
+        } else {
+            score = (double) matchedTopicTerms / topicTerms.size();
+        }
+        return new Scored(video, score, List.copyOf(signals),
                 Map.copyOf(signalSources));
     }
 

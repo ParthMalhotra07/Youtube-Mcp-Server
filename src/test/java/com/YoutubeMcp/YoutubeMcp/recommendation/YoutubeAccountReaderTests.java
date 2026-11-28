@@ -106,6 +106,32 @@ class YoutubeAccountReaderTests {
     }
 
     @Test
+    void cachesPublicCandidateMetadataForOneHourAcrossMatchingProfiles() {
+        var reader = reader(1000);
+        when(api.get(eq("videos"), argThat(params -> "like".equals(params.get("myRating"))), anyString()))
+                .thenReturn(json("{\"items\":[" + VIDEO + "]}"));
+        when(api.get(eq("subscriptions"), anyMap(), anyString())).thenReturn(json("{\"items\":[]}"));
+        when(api.get(eq("playlists"), anyMap(), anyString())).thenReturn(json("{\"items\":[]}"));
+        when(api.get(eq("search"), anyMap(), anyString())).thenReturn(json("""
+                {"items":[{"id":{"videoId":"BBBBBBBBBBB"}}]}
+                """));
+        when(api.get(eq("videos"), argThat(params -> "BBBBBBBBBBB".equals(params.get("id"))), anyString()))
+                .thenReturn(json("""
+                        {"items":[{"id":"BBBBBBBBBBB","snippet":{"title":"Java advanced course",
+                        "channelId":"channel-b","channelTitle":"Learning"},"contentDetails":{}}]}
+                        """));
+
+        var request = new RecommendationRequest(5, 50, 2);
+        var first = reader.recommend(request, "Java");
+        var second = reader.recommend(request, "Java");
+
+        assertEquals("BBBBBBBBBBB", first.recommendations().getFirst().videoId());
+        assertEquals("BBBBBBBBBBB", second.recommendations().getFirst().videoId());
+        verify(api, times(1)).get(eq("search"), anyMap(), anyString());
+        verify(api, times(1)).get(eq("videos"), argThat(params -> "BBBBBBBBBBB".equals(params.get("id"))), anyString());
+    }
+
+    @Test
     void enforcesGlobalPlaylistItemPageCapAcrossPlaylists() {
         var reader = reader(5);
         when(api.get(eq("playlists"), anyMap(), anyString())).thenReturn(json("{\"items\":[{\"id\":\"p1\"},{\"id\":\"p2\"},{\"id\":\"p3\"}]}"));

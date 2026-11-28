@@ -21,11 +21,17 @@ public final class YoutubeAccountReader implements RecommendationProvider {
     private final YoutubeApi api;
     private final YoutubeTokenSource tokens;
     private final DailyQuotaBudget budget;
+    private final RecommendationCandidateCache candidateCache = new RecommendationCandidateCache();
 
     public YoutubeAccountReader(YoutubeApi api, YoutubeTokenSource tokens, DailyQuotaBudget budget) {
         this.api = api;
         this.tokens = tokens;
         this.budget = budget;
+    }
+
+    /** Clear cached public candidates when the connected account disconnects. */
+    public void clearCandidateCache() {
+        candidateCache.clear();
     }
 
     /** Reserve all source reads together before the first API call (max 9 units by default). */
@@ -98,24 +104,38 @@ public final class YoutubeAccountReader implements RecommendationProvider {
     public RecommendationResponse recommend(RecommendationRequest request, String topic,
                                             Set<String> excludedVideoIds) {
         var exclusions = excludedVideoIds == null ? Set.<String>of() : Set.copyOf(excludedVideoIds);
+        String requestedTopic = topic == null || topic.isBlank() ? null : topic.trim();
+        if (requestedTopic != null && InterestText.tokens(requestedTopic).isEmpty()) {
+            throw new IllegalArgumentException("topic must contain searchable terms");
+        }
         // search.list costs 100 units per call; reserve the worst case before any account or candidate reads.
         int searchPages = request.maxPagesPerEndpoint();
         int sourceUnits = 4 * request.maxPagesPerEndpoint() + 1;
         int candidateUnits = searchPages * 100 + 1;
         return execute(sourceUnits + candidateUnits, session -> {
             var account = new AccountSources(session.likes(request), session.channels(request), session.playlists(request));
-            var profile = new InterestProfileBuilder().build(account, topic);
+            var profile = new InterestProfileBuilder().build(account, requestedTopic);
             if (profile.terms().isEmpty()) {
                 throw new RecommendationException(RecommendationException.Code.NO_SEARCH_TERMS);
             }
-            var candidates = session.candidates(profile, request);
+            var candidates = session.candidates(profile, requestedTopic, request);
             var recommendations = new RecommendationRanker().rank(profile, account, candidates,
-                    request.maxResults(), exclusions);
+                    request.maxResults(), requestedTopic, exclusions);
             String notice = recommendations.isEmpty()
-                    ? candidates.isEmpty() ? "No searchable candidates matched the available profile signals."
+                    ? candidates.isEmpty() ? requestedTopic == null
+                            ? "No searchable candidates matched the available profile signals."
+                            : "No YouTube candidates were found for the supplied topic."
+                    : requestedTopic != null
+                            ? "No candidates matched the supplied topic and account profile. Try a different topic."
                     : "No new recommendations remained after exclusions. Try fewer excluded IDs or a different topic."
                     : null;
-            return new RecommendationResponse(recommendations, profile.personalised(), profile.disclosures(),
+            var disclosures = new ArrayList<>(profile.disclosures());
+            if (requestedTopic != null) {
+                disclosures.add(profile.personalised()
+                        ? "The supplied topic constrained candidate discovery; authorised account signals personalized ranking within that topic."
+                        : "The supplied topic constrained candidate discovery; suggestions are non-personalised because no usable account signals were available.");
+            }
+            return new RecommendationResponse(recommendations, profile.personalised(), disclosures,
                     candidates.size(), notice);
         });
     }
@@ -276,11 +296,15 @@ public final class YoutubeAccountReader implements RecommendationProvider {
             }
         }
 
-        private List<VideoMetadata> candidates(InterestProfile profile, RecommendationRequest request) {
-            var query = profile.terms().entrySet().stream()
+        private List<VideoMetadata> candidates(InterestProfile profile, String topic, RecommendationRequest request) {
+            var query = topic != null ? topic : profile.terms().entrySet().stream()
                     .sorted(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
                     .limit(3).map(Map.Entry::getKey).collect(java.util.stream.Collectors.joining(" "));
-            return searchCandidates(query, request);
+            var cached = candidateCache.find(query);
+            if (cached.isPresent()) return cached.get();
+            var candidates = searchCandidates(query, request);
+            candidateCache.put(query, candidates);
+            return candidates;
         }
 
         private List<VideoMetadata> searchCandidates(String query, RecommendationRequest request) {

@@ -88,6 +88,14 @@ class YoutubeOAuthConfigurationTests {
     }
 
     @Test
+    void unauthenticatedMcpRequestReturnsUnauthorizedInsteadOfRedirectingToOauth() throws Exception {
+        mvc.perform(post("/mcp").contentType("application/json")
+                        .content("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("Location"));
+    }
+
+    @Test
     void logoutRequiresCsrfAndDeletesOnlyCurrentAccountsTokens() throws Exception {
         var registration = registrations.findByRegistrationId("google");
         var principal = oauth2Login().clientRegistration(registration).attributes(attrs -> attrs.put("sub", "account-a"));

@@ -10,7 +10,7 @@ date: 2026-11-28
 
 The course separates repeatable automated checks from live YouTube verification. Pull requests can use synthetic credentials and mocked responses while still exercising the application and its MCP HTTP transport. Keep Maven's test result XML for review so requirements can cite the test and run.
 
-The `local-check` skill checks packaging, tests, server startup and a read-only fetch. Use a disposable loopback port and shut down the server on exit. The health response checks local startup and routing. Actual YouTube OAuth and data availability require a separate product check in the chosen MCP client.
+The `local-check` skill checks packaging, tests, server startup and a read-only fetch. Run `bash scripts/local-check.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File .\scripts\local-check.ps1` on Windows. Use a disposable loopback port and shut down the server on exit. The health response checks local startup and routing. Actual YouTube OAuth and data availability require a separate product check in the chosen MCP client.
 
 Run the live API smoke workflow separately from PR checks. The scheduled read uses one public video category request with a one-unit budget. The private playlist creation flow is demonstrated on a consenting test account through its approval screen.
 

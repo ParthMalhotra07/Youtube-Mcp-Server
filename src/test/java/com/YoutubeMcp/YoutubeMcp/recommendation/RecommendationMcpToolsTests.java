@@ -41,4 +41,18 @@ class RecommendationMcpToolsTests {
                 () -> tools.personalisedVideoRecommendations(null, 5, ids));
         verifyNoInteractions(reader);
     }
+
+    @Test
+    void rejectsTopicsLongerThanYoutubeSearchLimit() {
+        assertThrows(IllegalArgumentException.class,
+                () -> tools.personalisedVideoRecommendations("x".repeat(501), 5, List.of()));
+        verifyNoInteractions(reader);
+    }
+
+    @Test
+    void rejectsTopicsWithoutSearchableTerms() {
+        assertThrows(IllegalArgumentException.class,
+                () -> tools.personalisedVideoRecommendations("and the", 5, List.of()));
+        verifyNoInteractions(reader);
+    }
 }
