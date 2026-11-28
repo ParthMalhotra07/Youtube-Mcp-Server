@@ -1,4 +1,10 @@
 HELP.md
+.local/
+.env
+.env.*
+client_secret*.json
+credentials*.json
+tokens*.json
 target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
