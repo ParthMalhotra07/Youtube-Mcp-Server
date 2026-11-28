@@ -34,3 +34,32 @@ Proposal data and write progress are stored locally at `.local/youtube-playlist-
 Run `bash ./mvnw test`. `FeaturesMcpTests` runs a real Streamable HTTP MCP client against the server using synthetic account credentials and a mocked YouTube transport. It checks date-based engagement reporting, approval and stale revisions, partial-write recovery, write scope, and the owner-only proposal resource. The seed-video step of [video-to-playlist](../skills/video-to-playlist/SKILL.md) uses `find_similar_videos` from the similar-video discovery branch. For a live demo of the full skill, run the integrated branches with the team’s `YOUTUBE_API_KEY` as well as the OAuth settings above.
 
 For the viva, show an engagement report with publication and addition counts, then propose a playlist, approve it in the browser, and create it from the MCP client. Explain how the saved revision and playlist prefix protect against stale approval and duplicate inserts.
+
+## MCP argument examples
+
+Pass structured arguments through the connected MCP client. Engagement uses four ISO calendar dates and groups them in UTC.
+
+```json
+{
+  "earlierStart": "2026-11-01",
+  "earlierEnd": "2026-11-07",
+  "laterStart": "2026-11-08",
+  "laterEnd": "2026-11-14"
+}
+```
+
+A playlist preview accepts a title and topic, with duration limits in seconds. This example requests 30 minutes total with each video capped at eight minutes.
+
+```json
+{
+  "title": "Java collections study session",
+  "topic": "Java collections tutorials",
+  "targetDurationSeconds": 1800,
+  "maxVideoDurationSeconds": 480,
+  "preferredLanguage": "en"
+}
+```
+
+An approval link corresponds to a proposal ID and revision. The write tool accepts those two fields as `proposalId` and `revision`. Read the result's `status`, `playlistUrl`, `failedStep`, and `videos` fields to report completion, partial progress, or the need to reconcile a write. For changes to a preview, pass both `replacesProposalId` and `replacesRevision` to the proposal tool and obtain approval for the updated preview.
+
+[Design and ADRs](design/engagement-and-playlists.md) · [Requirement traceability](traceability/engagement-and-playlists.md) · [Test and skill evidence](testing/engagement-and-playlists.md)

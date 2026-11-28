@@ -18,3 +18,5 @@ Owner: Abdul Farooqui (`ARF9792`). This note tracks SRS §4.3 and §4.4.
 | SK-01 | [[resources/playlist-confirmation]] | The [video-to-playlist skill](https://github.com/ParthMalhotra07/Youtube-Mcp-Server/blob/0ab7e60/skills/video-to-playlist/SKILL.md) uses the team's similar-video tool as input to the playlist workflow. |
 
 **Open evidence:** Feature issues, PR review, and live MCP demonstration with the team's demo account. The full product skill also needs a run with the discovery tool in the same server. See [[projects/ai-session-feature-integration]] for the prior test runs.
+
+[Design and ADRs](../../docs/design/engagement-and-playlists.md) · [Requirement traceability](../../docs/traceability/engagement-and-playlists.md) · [Automated test and live verification evidence](../../docs/testing/engagement-and-playlists.md)

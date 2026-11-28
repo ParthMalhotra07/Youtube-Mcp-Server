@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
@@ -266,6 +267,30 @@ class FeaturesMcpTests {
         var proposal = result(call("propose_youtube_playlist", request("Topic")));
         approve(proposal);
         assertThat(call("create_confirmed_youtube_playlist", reference(proposal)).isError()).isTrue();
+        verify(api, never()).post(anyString(), anyMap(), anyString(), anyMap());
+    }
+
+    @Test
+    void requiresAConnectedGoogleAccountBeforeReadingEngagement() {
+        account.disconnect(OWNER);
+
+        var error = call("analyze_youtube_engagement", Map.of("earlierStart", "2026-11-01",
+                "earlierEnd", "2026-11-01", "laterStart", "2026-11-02", "laterEnd", "2026-11-02"));
+
+        assertThat(error.isError()).isTrue();
+        assertThat(error.content().toString()).contains("Connect or reconnect Google");
+        verifyNoInteractions(api);
+    }
+
+    @Test
+    void reportsMissingYoutubeChannelBeforeSearchingOrWriting() {
+        when(api.get(eq("channels"), anyMap(), eq(SESSION_TOKEN))).thenReturn(json("{\"items\":[]}"));
+
+        var error = call("propose_youtube_playlist", request("Topic"));
+
+        assertThat(error.isError()).isTrue();
+        assertThat(error.content().toString()).contains("needs a YouTube channel");
+        verify(api, never()).get(eq("search"), anyMap(), eq(SESSION_TOKEN));
         verify(api, never()).post(anyString(), anyMap(), anyString(), anyMap());
     }
 
