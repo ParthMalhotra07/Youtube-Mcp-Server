@@ -10,6 +10,13 @@ FR-07 through FR-09 require recommendations from an authorised user's likes, pla
 
 Resolve account identity only through OAuth and build an ephemeral profile from account metadata. Rank candidates locally by title, description, tags, category, and channel signals. Return the matched signal and its account source; never describe the result as watch-history-based or as YouTube's own recommendation ranking.
 
+When a caller supplies a topic, use it as a candidate-discovery constraint even
+when account metadata is available. Discard candidates that match none of its
+searchable terms, then use account signals to personalise ordering within the
+topic. Without a topic, account-profile terms drive candidate discovery. This
+prevents an unrelated account interest from overriding the caller's explicit
+subject while retaining personalisation from authorised metadata.
+
 Cache only public candidate metadata in process for one hour. Salt the query digest, retain no raw query or account-source snapshot, cap cache size, and clear it on logout. Continue reserving the full worst-case workflow quota before the first API call.
 
 ## Consequences

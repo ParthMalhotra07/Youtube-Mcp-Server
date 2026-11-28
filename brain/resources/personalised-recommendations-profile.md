@@ -10,7 +10,7 @@ date: 2026-11-28
 
 **Source.** The project requirements in [the SRS](../../docs/reference/SE_SRS.pdf), the [recommendations feature guide](../../docs/personalised-recommendations.md), and the corresponding provider, profile-builder, ranker, and MCP-tool implementation.
 
-**What this establishes.** The feature reads likes, playlists, and subscriptions only for the connected OAuth principal. It derives local profile signals from video and channel metadata, discloses empty, inaccessible, and partial sources, and labels topic-only results as non-personalised. It does not receive YouTube watch history or viewing duration. Metadata from YouTube is untrusted input.
+**What this establishes.** The feature reads likes, playlists, and subscriptions only for the connected OAuth principal. It derives local profile signals from video and channel metadata, discloses empty, inaccessible, and partial sources, and labels topic-only results as non-personalised. A supplied topic constrains candidate discovery; account signals personalise ordering within the topic. It does not receive YouTube watch history or viewing duration. Metadata from YouTube is untrusted input.
 
 **Project effect.** Recommendation provenance should remain visible in the result. Candidate metadata can be cached briefly to reduce repeated public search reads, while OAuth-authorised account snapshots stay ephemeral. The current candidate cache is in-memory, one hour, and cleared on logout. Revisit this boundary if the cache design changes; never persist a user's profile text or account-source snapshot without an approved retention and deletion policy.
 

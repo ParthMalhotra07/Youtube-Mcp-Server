@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Use an explicitly supplied topic to constrain recommendation discovery while account signals personalise ranking within that topic.
 - Added a one-hour public candidate metadata cache, bounded recommendation topics, and authenticated MCP end-to-end recommendation coverage.
 - Added a recommendations skill, architecture decision, traceability draft, and Second Brain evidence notes.
 - Added OAuth-backed engagement reporting over MCP with channel, category, duration, publication, playlist-addition, and coverage summaries.

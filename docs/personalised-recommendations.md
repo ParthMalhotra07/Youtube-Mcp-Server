@@ -46,11 +46,13 @@ the server does not store history. If exclusions remove the whole current
 candidate set, the response explains that the caller can exclude fewer IDs or
 try another topic.
 
-When account metadata has no searchable text, a supplied topic drives candidate
-discovery; available category or channel signals may still affect ranking. If no
-account signals are usable, the response labels the topic-based results
-non-personalised. These are local metadata scores, not official YouTube
-recommendations, and do not use watch history or viewing duration.
+When supplied, a topic constrains candidate discovery and candidates must match
+at least one searchable topic term. Account metadata then personalises ranking
+within that topic. Without a supplied topic, the strongest account-profile terms
+drive discovery. If no usable account signals exist, a supplied topic produces
+clearly labelled non-personalised suggestions. These are local metadata scores,
+not official YouTube recommendations, and do not use watch history or viewing
+duration.
 
 Profile text ignores URLs, email addresses, common filler and promotional terms.
 Terms are counted once per metadata field so repeated keyword stuffing does not
