@@ -14,4 +14,5 @@ Open `brain/` as an Obsidian vault and start here. Use the same folders in a Mar
 
 - [[projects/engagement-and-playlists|Engagement analysis and playlist creation]] links FR-10–18 to research, implementation and test evidence.
 - [[areas/knowledge-base-maintenance|Knowledge base maintenance]] explains note intake, refinement and evidence-based queries.
+- [[resources/local-verification-and-ci|Local verification and CI]] describes the offline checks and the separate live smoke run.
 - [[schema|Note format]] and [[log|Run log]] record the vault conventions and completed runs.

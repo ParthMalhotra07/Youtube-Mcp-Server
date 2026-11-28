@@ -6,3 +6,4 @@
 | 2026-11-28 | ARF9792 | `brain-refine` | Filed research under resources and feature evidence under [[projects/engagement-and-playlists]]. Added the [[projects/stage-1-vault-checkpoint]] and a significant AI-session record. |
 | 2026-11-28 | ARF9792 | `brain-query` | Traced FR-15 from [[projects/engagement-and-playlists]] through the approval note to the mocked MCP test for owner, CSRF, and stale preview checks. Live verification remains pending. |
 | 2026-11-28 | ARF9792 | Validation | The vault and all three Second Brain skill files passed validation. A separate invalid-note fixture failed on its metadata and unresolved link as expected. |
+| 2026-11-28 | ARF9792 | `local-check` | Packaged and tested the setup checkout, started the server on loopback, and fetched an UP health response. See [[resources/local-verification-and-ci]]. |
