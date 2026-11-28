@@ -14,3 +14,13 @@ Run it locally:
 4. Run the tests, which need no real key: `YOUTUBE_API_KEY=test ./mvnw verify`.
 
 Each call uses about 102 units of the daily YouTube quota; repeated calls are cached. Details: [tool contract, errors, quota and settings](docs/similar-video-discovery.md), [traceability](docs/traceability/similar-video-discovery.md), [test evidence](docs/testing/similar-video-discovery.md).
+
+## Full execution (all features, after the feature branches are merged)
+
+All tools are served together at `http://127.0.0.1:8081/mcp` (Streamable HTTP), protected by a per-run bearer token.
+
+1. Set `YOUTUBE_API_KEY` in your environment first: the similar-video tool needs it and the server does not start without it. The team's launcher does not set it.
+2. Create a Google OAuth web client for the account-based features (recommendations, engagement, playlists).
+3. Run `scripts/start-youtube.ps1` (Windows). It asks for the OAuth client ID and secret, prints the MCP bearer token, and starts the server with the `youtube` profile on port 8081.
+4. Add the server to your MCP client with that bearer token, then sign in with Google in the browser when an account-based tool asks for it. `find_similar_videos` works without signing in.
+5. Check everything locally with `bash scripts/local-check.sh` (build, tests, server start, health check). The end-to-end test `AllFeaturesSystemTest` calls every feature through MCP with fixtures, no network.
