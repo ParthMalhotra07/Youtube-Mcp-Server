@@ -1,0 +1,4 @@
+# Exact historical findings for the synthetic look-alike keys in the discovery tests.
+642928ba5f10ac4bce12f4b0166e257ee582809d:src/test/java/com/YoutubeMcp/YoutubeMcp/similarvideo/LogRedactionTest.java:gcp-api-key:12
+642928ba5f10ac4bce12f4b0166e257ee582809d:src/test/java/com/YoutubeMcp/YoutubeMcp/similarvideo/ErrorLoggingTest.java:gcp-api-key:26
+7d67c21e4cc36ce35ba111c2136ec6adf3f496fb:src/test/java/com/YoutubeMcp/YoutubeMcp/similarvideo/CredentialsTest.java:generic-api-key:23
