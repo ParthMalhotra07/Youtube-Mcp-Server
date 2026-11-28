@@ -11,7 +11,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.StreamSupport;
@@ -41,7 +40,7 @@ class PromptInjectionTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private MockRestServiceServer youtube;
-    private SimilarVideoService service;
+    private SimilarVideoTestStack stack;
     private SimilarVideosTool tool;
 
     private static String fixture(String name) {
@@ -56,13 +55,8 @@ class PromptInjectionTest {
     void buildTheRealStack() {
         RestClient.Builder builder = RestClient.builder().baseUrl(YouTubeApiProvider.BASE_URL);
         youtube = MockRestServiceServer.bindTo(builder).build();
-        QuotaTracker quota = new QuotaTracker(10_000, Clock.systemUTC());
-        YouTubeProvider provider = new CachingYouTubeProvider(new RetryingYouTubeProvider(
-                new QuotaTrackingProvider(new YouTubeApiProvider(builder.build()), quota), d -> { }, () -> 0.5),
-                new CacheProperties(null, null));
-        service = new SimilarVideoService(provider, new CandidateService(provider, quota),
-                new SimilarityScorer(ScoringWeights.DEFAULT), quota, new SimilarityProperties(null, null, null, null, null, null));
-        tool = new SimilarVideosTool(service);
+        stack = SimilarVideoTestStack.over(builder).build();
+        tool = stack.tool();
 
         youtube.expect(once(), requestTo(Matchers.startsWith(VIDEOS))).andExpect(method(HttpMethod.GET))
                 .andRespond(withSuccess(fixture("injection_source"), MediaType.APPLICATION_JSON));
@@ -77,7 +71,7 @@ class PromptInjectionTest {
 
     @AfterEach
     void stop() {
-        service.destroy();
+        stack.close();
     }
 
     private JsonNode run() {
