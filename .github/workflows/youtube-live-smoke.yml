@@ -1,0 +1,27 @@
+name: YouTube live smoke
+
+on:
+  schedule:
+    - cron: '25 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: youtube-live-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Read public category metadata
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run one YouTube API request
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python3 scripts/live_youtube_smoke.py
