@@ -16,17 +16,16 @@ import com.YoutubeMcp.YoutubeMcp.playlist.PlaylistPlanner.Request;
 import com.YoutubeMcp.YoutubeMcp.playlist.PlaylistProposals.Error;
 import com.YoutubeMcp.YoutubeMcp.playlist.PlaylistProposals.Owner;
 import com.YoutubeMcp.YoutubeMcp.playlist.PlaylistProposals.ProposalException;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import tools.jackson.databind.ObjectMapper;
 
 class PlaylistProposalsTests {
 
@@ -40,19 +39,21 @@ class PlaylistProposalsTests {
     private final PlaylistProposals proposals = new PlaylistProposals(Clock.fixed(NOW, ZoneOffset.UTC), LIFETIME);
 
     @Test
-    void requiresConfirmationAndReturnsOnlyTheStoredSnapshotOnce() {
+    void requiresConfirmationAndKeepsOneWriteStatePerPreview() {
         var original = preview(OWNER, FIRST, SECOND);
         var proposal = proposals.create(OWNER, original);
         var reference = proposal.reference();
 
         assertThat(proposals.read(OWNER, reference.proposalId())).isEqualTo(proposal);
         assertThat(proposal.expiresAt()).isEqualTo(NOW.plus(LIFETIME));
-        expectError(CONFIRMATION_REQUIRED, () -> proposals.claimConfirmed(OWNER, reference));
+        expectError(CONFIRMATION_REQUIRED, () -> proposals.beginWrite(OWNER, reference));
 
         proposals.confirm(OWNER, reference);
 
-        assertThat(proposals.claimConfirmed(OWNER, reference)).isEqualTo(original);
-        expectError(UNKNOWN_OR_UNAUTHORISED, () -> proposals.claimConfirmed(OWNER, reference));
+        var progress = proposals.beginWrite(OWNER, reference);
+        assertThat(proposals.beginWrite(OWNER, reference)).isSameAs(progress);
+        assertThat(proposals.read(OWNER, reference.proposalId()).preview()).isEqualTo(original);
+        expectError(PlaylistProposals.Error.WRITE_STARTED, () -> proposals.cancel(OWNER, reference));
     }
 
     @Test
@@ -66,10 +67,11 @@ class PlaylistProposalsTests {
         assertThat(revised.reference().proposalId()).isEqualTo(original.reference().proposalId());
         assertThat(revised.reference().revision()).isNotEqualTo(original.reference().revision());
         expectError(STALE_PREVIEW, () -> proposals.confirm(OWNER, original.reference()));
-        expectError(STALE_PREVIEW, () -> proposals.claimConfirmed(OWNER, original.reference()));
-        expectError(CONFIRMATION_REQUIRED, () -> proposals.claimConfirmed(OWNER, revised.reference()));
+        expectError(STALE_PREVIEW, () -> proposals.beginWrite(OWNER, original.reference()));
+        expectError(CONFIRMATION_REQUIRED, () -> proposals.beginWrite(OWNER, revised.reference()));
         proposals.confirm(OWNER, revised.reference());
-        assertThat(proposals.claimConfirmed(OWNER, revised.reference())).isEqualTo(replacement);
+        assertThat(proposals.beginWrite(OWNER, revised.reference()).addedCount()).isZero();
+        assertThat(proposals.read(OWNER, revised.reference().proposalId()).preview()).isEqualTo(replacement);
     }
 
     @Test
@@ -92,7 +94,7 @@ class PlaylistProposalsTests {
         timedProposals.confirm(OWNER, reference);
         when(clock.instant()).thenReturn(NOW.plus(LIFETIME));
 
-        expectError(EXPIRED, () -> timedProposals.claimConfirmed(OWNER, reference));
+        expectError(EXPIRED, () -> timedProposals.beginWrite(OWNER, reference));
     }
 
     @Test
@@ -107,34 +109,26 @@ class PlaylistProposalsTests {
         proposals.cancel(OWNER, cancelled);
         proposals.discardForPrincipal(OWNER.principalId());
 
-        expectError(UNKNOWN_OR_UNAUTHORISED, () -> proposals.claimConfirmed(OWNER, cancelled));
-        expectError(UNKNOWN_OR_UNAUTHORISED, () -> proposals.claimConfirmed(OWNER, disconnected));
-        assertThat(proposals.claimConfirmed(OTHER, unrelated)).isEqualTo(preview(OTHER, FIRST));
+        expectError(UNKNOWN_OR_UNAUTHORISED, () -> proposals.beginWrite(OWNER, cancelled));
+        expectError(UNKNOWN_OR_UNAUTHORISED, () -> proposals.beginWrite(OWNER, disconnected));
+        assertThat(proposals.beginWrite(OTHER, unrelated).addedCount()).isZero();
     }
 
     @Test
-    void concurrentClaimsCanStartOnlyOneWrite() throws Exception {
-        var reference = proposals.create(OWNER, preview(OWNER, FIRST)).reference();
-        proposals.confirm(OWNER, reference);
-        var start = new CountDownLatch(1);
-        Callable<Boolean> claim = () -> {
-            start.await();
-            try {
-                proposals.claimConfirmed(OWNER, reference);
-                return true;
-            } catch (ProposalException exception) {
-                assertThat(exception.error()).isEqualTo(UNKNOWN_OR_UNAUTHORISED);
-                return false;
-            }
-        };
+    void reloadsTheApprovedPreviewAndProgressAfterRestart(@TempDir Path dir) {
+        var clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        var path = dir.resolve("proposals.json");
+        var mapper = new ObjectMapper();
+        var persistent = new PlaylistProposals(clock, LIFETIME, path, mapper);
+        var created = persistent.create(OWNER, preview(OWNER, FIRST, SECOND));
+        persistent.confirm(OWNER, created.reference());
+        persistent.beginWrite(OWNER, created.reference());
+        var progress = new PlaylistProposals.Progress(true, "PL_test", 1, true, false);
+        persistent.saveProgress(OWNER, created.reference(), progress);
 
-        try (var executor = Executors.newFixedThreadPool(2)) {
-            var first = executor.submit(claim);
-            var second = executor.submit(claim);
-            start.countDown();
-            assertThat(List.of(first.get(5, TimeUnit.SECONDS), second.get(5, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder(true, false);
-        }
+        var reopened = new PlaylistProposals(clock, LIFETIME, path, mapper);
+        assertThat(reopened.read(OWNER, created.reference().proposalId())).isEqualTo(created);
+        assertThat(reopened.approvedProgress(OWNER, created.reference())).isEqualTo(progress);
     }
 
     private static Preview preview(Owner owner, Candidate... videos) {

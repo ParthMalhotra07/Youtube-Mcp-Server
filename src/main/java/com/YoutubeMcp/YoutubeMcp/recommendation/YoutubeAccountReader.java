@@ -1,6 +1,11 @@
 package com.YoutubeMcp.YoutubeMcp.recommendation;
 
+import com.YoutubeMcp.YoutubeMcp.engagement.EngagementAnalyzer;
+import com.YoutubeMcp.YoutubeMcp.engagement.EngagementReport;
+import com.YoutubeMcp.YoutubeMcp.engagement.EngagementTrends.Period;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -12,7 +17,7 @@ import tools.jackson.databind.JsonNode;
 
 /** Bounded, read-only official API implementation of FR-07. No account cache is retained. */
 public final class YoutubeAccountReader implements RecommendationProvider {
-    private static final String VIDEO_FIELDS = "items(id,snippet(title,description,tags,categoryId,channelId,channelTitle,defaultAudioLanguage),contentDetails(duration))";
+    private static final String VIDEO_FIELDS = "items(id,snippet(title,description,tags,categoryId,channelId,channelTitle,defaultAudioLanguage,publishedAt),contentDetails(duration))";
     private final YoutubeApi api;
     private final YoutubeTokenSource tokens;
     private final DailyQuotaBudget budget;
@@ -28,6 +33,63 @@ public final class YoutubeAccountReader implements RecommendationProvider {
         return execute(4 * request.maxPagesPerEndpoint() + 1, session -> new AccountSources(
                 session.likes(request), session.channels(request), session.playlists(request)));
     }
+
+    public AccountEngagement engagement(Period earlier, Period later) {
+        if (!earlier.endInclusive().isBefore(later.startInclusive())) {
+            throw new IllegalArgumentException("The comparison periods must be in order and cannot overlap");
+        }
+        var request = RecommendationRequest.defaults();
+        return execute(4 * request.maxPagesPerEndpoint() + 2, session -> {
+            var likes = session.likes(request);
+            var playlists = session.playlistData(request, true);
+            var subscriptions = session.channels(request);
+            var metadata = new LinkedHashMap<String, VideoMetadata>();
+            playlists.videos().items().forEach(video -> metadata.put(video.videoId(), video));
+            var report = EngagementReport.analyze(
+                    new EngagementReport.Source(coverage(likes.status()), likes.items().stream()
+                            .map(video -> engagementVideo(video.videoId(), video, null)).toList()),
+                    new EngagementReport.Source(coverage(playlists.videos().status()), playlists.entries().stream()
+                            .map(item -> engagementVideo(item.videoId(), metadata.get(item.videoId()), item.addedAt()))
+                            .toList()), earlier, later);
+            var channelTitles = new LinkedHashMap<String, String>();
+            for (var source : List.of(likes, playlists.videos())) {
+                for (var video : source.items()) {
+                    if (video.channelId() != null && video.channelTitle() != null && !video.channelTitle().isBlank()) {
+                        channelTitles.putIfAbsent(video.channelId(), video.channelTitle());
+                    }
+                }
+            }
+            var categoryIds = report.summary().categories().stream().map(EngagementAnalyzer.Count::id)
+                    .filter(id -> id.matches("[0-9]+")).toList();
+            return new AccountEngagement(report, Map.copyOf(channelTitles), session.categoryTitles(categoryIds),
+                    subscriptions.status(), subscriptions.items().stream()
+                            .map(channel -> new Subscription(channel.channelId(), channel.title())).toList());
+        });
+    }
+
+    public List<VideoMetadata> playlistCandidates(String topic, List<String> candidateIds, String token,
+                                                   DailyQuotaBudget.Reservation reservation) {
+        var session = new ReadSession(token, reservation);
+        return candidateIds.isEmpty()
+                ? session.searchCandidates(topic, RecommendationRequest.defaults())
+                : session.loadCandidates(candidateIds, false);
+    }
+
+    private static EngagementReport.VideoRecord engagementVideo(String id, VideoMetadata video, Instant addedAt) {
+        var metadata = video == null ? new EngagementAnalyzer.Video(null, null, null)
+                : new EngagementAnalyzer.Video(video.channelId(), video.categoryId(), video.durationSeconds());
+        return new EngagementReport.VideoRecord(id, metadata, video == null ? null : video.publishedAt(), addedAt);
+    }
+
+    private static EngagementReport.Coverage coverage(SourceData.Status status) {
+        return EngagementReport.Coverage.valueOf(status.name());
+    }
+
+    public record AccountEngagement(EngagementReport report, Map<String, String> channelTitles,
+                                    Map<String, String> categoryTitles, SourceData.Status subscriptionsCoverage,
+                                    List<Subscription> subscriptions) { }
+
+    public record Subscription(String channelId, String title) { }
 
     public RecommendationResponse recommend(RecommendationRequest request, String topic) {
         return recommend(request, topic, Set.of());
@@ -93,6 +155,25 @@ public final class YoutubeAccountReader implements RecommendationProvider {
             return api.get(endpoint, parameters, token);
         }
 
+        private Map<String, String> categoryTitles(List<String> ids) {
+            if (ids.isEmpty()) return Map.of();
+            var titles = new LinkedHashMap<String, String>();
+            try {
+                for (var item : items(get("videoCategories", Map.of("part", "snippet",
+                        "id", String.join(",", ids), "fields", "items(id,snippet/title)")))) {
+                    String id = text(item, "id");
+                    String title = text(item.path("snippet"), "title");
+                    if (id != null && ids.contains(id) && title != null && !title.isBlank()) {
+                        titles.putIfAbsent(id, title);
+                    }
+                }
+            } catch (RecommendationException failure) {
+                if (failure.code() != RecommendationException.Code.SOURCE_INACCESSIBLE) throw failure;
+                // Category IDs are still reported if YouTube has no label for this category set.
+            }
+            return Map.copyOf(titles);
+        }
+
         private SourceData<VideoMetadata> likes(RecommendationRequest request) {
             try {
                 var page = pages("videos", Map.of("part", "snippet,contentDetails", "myRating", "like",
@@ -123,18 +204,23 @@ public final class YoutubeAccountReader implements RecommendationProvider {
         }
 
         private SourceData<VideoMetadata> playlists(RecommendationRequest request) {
+            return playlistData(request, false).videos();
+        }
+
+        private PlaylistData playlistData(RecommendationRequest request, boolean keepEntries) {
             Page playlists;
             try {
                 playlists = pages("playlists", Map.of("part", "id", "mine", "true", "fields", "nextPageToken,items(id)"),
                         request.candidateLimit(), request.maxPagesPerEndpoint());
             } catch (RecommendationException failure) {
-                return inaccessibleOrThrow(failure);
+                return new PlaylistData(inaccessibleOrThrow(failure), List.of());
             }
             boolean partial = playlists.partial();
             var ids = new LinkedHashSet<String>();
+            var entries = new ArrayList<PlaylistEntry>();
             int itemPages = 0;
             for (var playlist : playlists.items()) {
-                if (itemPages == request.maxPagesPerEndpoint() || ids.size() == request.candidateLimit()) {
+                if (itemPages == request.maxPagesPerEndpoint() || (keepEntries ? entries.size() : ids.size()) == request.candidateLimit()) {
                     partial = true;
                     break;
                 }
@@ -142,9 +228,11 @@ public final class YoutubeAccountReader implements RecommendationProvider {
                 if (playlistId == null || playlistId.isBlank()) { partial = true; continue; }
                 String next = null;
                 do {
-                    var params = new LinkedHashMap<>(Map.of("part", "contentDetails", "playlistId", playlistId,
-                            "fields", "nextPageToken,items(contentDetails/videoId)",
-                            "maxResults", Integer.toString(request.candidateLimit() - ids.size())));
+                    int remaining = request.candidateLimit() - (keepEntries ? entries.size() : ids.size());
+                    var params = new LinkedHashMap<>(Map.of("part", keepEntries ? "contentDetails,snippet" : "contentDetails",
+                            "playlistId", playlistId, "fields", keepEntries
+                                    ? "nextPageToken,items(contentDetails/videoId,snippet/publishedAt)"
+                                    : "nextPageToken,items(contentDetails/videoId)", "maxResults", Integer.toString(remaining)));
                     if (next != null) params.put("pageToken", next);
                     JsonNode response;
                     itemPages++;
@@ -158,26 +246,33 @@ public final class YoutubeAccountReader implements RecommendationProvider {
                     for (var item : items(response)) {
                         String id = text(item.path("contentDetails"), "videoId");
                         if (!validVideoId(id)) { partial = true; continue; }
-                        if (ids.size() < request.candidateLimit()) ids.add(id);
-                        else partial = true;
+                        if ((keepEntries ? entries.size() : ids.size()) < request.candidateLimit()) {
+                            if (keepEntries) {
+                                entries.add(new PlaylistEntry(id, instant(text(item.path("snippet"), "publishedAt"))));
+                            }
+                            ids.add(id);
+                        } else {
+                            partial = true;
+                        }
                     }
                     next = text(response, "nextPageToken");
-                    if (next != null && (itemPages == request.maxPagesPerEndpoint() || ids.size() == request.candidateLimit())) {
+                    if (next != null && (itemPages == request.maxPagesPerEndpoint() || (keepEntries ? entries.size() : ids.size()) == request.candidateLimit())) {
                         partial = true;
                         break;
                     }
                 } while (next != null);
             }
-            if (ids.isEmpty()) return source(List.of(), partial);
+            if (ids.isEmpty()) return new PlaylistData(source(List.of(), partial), entries);
             try {
                 var response = get("videos", Map.of("part", "snippet,contentDetails", "id", String.join(",", ids), "fields", VIDEO_FIELDS));
                 var result = videos(items(response), partial);
                 // Deleted/private videos may be omitted silently by videos.list.
                 var requested = result.items().stream().filter(video -> ids.contains(video.videoId())).toList();
-                return source(requested, result.status() == SourceData.Status.PARTIAL || requested.size() != ids.size());
+                return new PlaylistData(source(requested, result.status() == SourceData.Status.PARTIAL
+                        || requested.size() != ids.size()), entries);
             } catch (RecommendationException failure) {
                 if (failure.code() != RecommendationException.Code.SOURCE_INACCESSIBLE) throw failure;
-                return source(List.of(), true);
+                return new PlaylistData(source(List.of(), true), entries);
             }
         }
 
@@ -185,6 +280,10 @@ public final class YoutubeAccountReader implements RecommendationProvider {
             var query = profile.terms().entrySet().stream()
                     .sorted(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
                     .limit(3).map(Map.Entry::getKey).collect(java.util.stream.Collectors.joining(" "));
+            return searchCandidates(query, request);
+        }
+
+        private List<VideoMetadata> searchCandidates(String query, RecommendationRequest request) {
             var ids = new LinkedHashSet<String>();
             String next = null;
             boolean partial = false;
@@ -207,12 +306,16 @@ public final class YoutubeAccountReader implements RecommendationProvider {
                 if (next == null || ids.size() >= request.candidateLimit()) break;
                 if (page + 1 == request.maxPagesPerEndpoint()) partial = true;
             }
+            return loadCandidates(List.copyOf(ids), partial);
+        }
+
+        private List<VideoMetadata> loadCandidates(List<String> ids, boolean partial) {
             if (ids.isEmpty()) return List.of();
-            var fields = VIDEO_FIELDS;
-            var response = get("videos", Map.of("part", "snippet,contentDetails", "id", String.join(",", ids), "fields", fields));
-            var parsed = videos(items(response), partial);
-            if (parsed.items().size() != ids.size()) partial = true;
-            return parsed.items();
+            var response = get("videos", Map.of("part", "snippet,contentDetails", "id", String.join(",", ids),
+                    "fields", VIDEO_FIELDS));
+            var metadata = new LinkedHashMap<String, VideoMetadata>();
+            videos(items(response), partial).items().forEach(video -> metadata.put(video.videoId(), video));
+            return ids.stream().map(metadata::get).filter(java.util.Objects::nonNull).toList();
         }
 
         private Page pages(String endpoint, Map<String, String> base, int limit, int maxPages) {
@@ -244,6 +347,19 @@ public final class YoutubeAccountReader implements RecommendationProvider {
     }
 
     private record Page(List<JsonNode> items, boolean partial) { }
+
+    private record PlaylistData(SourceData<VideoMetadata> videos, List<PlaylistEntry> entries) { }
+
+    private record PlaylistEntry(String videoId, Instant addedAt) { }
+
+    private static Instant instant(String value) {
+        if (value == null) return null;
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException invalid) {
+            return null;
+        }
+    }
 
     private static JsonNode items(JsonNode response) {
         if (response == null || !response.path("items").isArray()) {
@@ -282,7 +398,7 @@ public final class YoutubeAccountReader implements RecommendationProvider {
             }
             String language = text(snippet, "defaultAudioLanguage");
             videos.putIfAbsent(id, new VideoMetadata(id, text(snippet, "title"), text(snippet, "description"), tags,
-                    text(snippet, "categoryId"), text(snippet, "channelId"), text(snippet, "channelTitle"), seconds, language));
+                    text(snippet, "categoryId"), text(snippet, "channelId"), text(snippet, "channelTitle"), seconds, language, instant(text(snippet, "publishedAt"))));
         }
         return source(new ArrayList<>(videos.values()), partial);
     }

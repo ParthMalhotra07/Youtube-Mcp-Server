@@ -1,5 +1,6 @@
 package com.YoutubeMcp.YoutubeMcp.recommendation;
 
+import com.YoutubeMcp.YoutubeMcp.playlist.PlaylistWorkflow;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,7 +39,7 @@ public class YoutubeOAuthConfiguration {
     }
 
     @Bean
-    YoutubeTokenSource youtubeTokenSource(OAuth2AuthorizedClientManager manager,
+    GoogleYoutubeTokenSource youtubeTokenSource(OAuth2AuthorizedClientManager manager,
                                          ConnectedYoutubeAccount connectedAccount) {
         return new GoogleYoutubeTokenSource(manager, Clock.systemUTC(), connectedAccount);
     }
@@ -88,6 +89,7 @@ public class YoutubeOAuthConfiguration {
                                         ConnectedYoutubeAccount connectedAccount,
                                         AuthenticationSuccessHandler youtubeLoginSuccessHandler,
                                         AuthenticationFailureHandler youtubeLoginFailureHandler,
+                                        PlaylistWorkflow playlistWorkflow,
                                         @org.springframework.beans.factory.annotation.Value("${YOUTUBE_MCP_TOKEN:}") String mcpToken)
             throws Exception {
         var resolver = new DefaultOAuth2AuthorizationRequestResolver(registrations, "/oauth2/authorization");
@@ -108,6 +110,7 @@ public class YoutubeOAuthConfiguration {
                 if (authentication instanceof OAuth2AuthenticationToken oauth) {
                     clients.removeAuthorizedClient(oauth.getAuthorizedClientRegistrationId(), oauth.getName());
                     connectedAccount.disconnect(oauth.getName());
+                    playlistWorkflow.disconnect(oauth.getName());
                 }
             }).logoutSuccessHandler((request, response, authentication) -> response.setStatus(204)));
         // CSRF remains enabled, including on POST /logout.

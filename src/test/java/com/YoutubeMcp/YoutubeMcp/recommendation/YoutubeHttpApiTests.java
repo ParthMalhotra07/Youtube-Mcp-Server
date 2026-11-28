@@ -29,6 +29,25 @@ class YoutubeHttpApiTests {
     }
 
     @Test
+    void sendsPlaylistWriteAsJsonToTheOfficialEndpoint() {
+        server.expect(requestTo("https://www.googleapis.com/youtube/v3/playlists?part=snippet"))
+                .andExpect(method(HttpMethod.POST))
+                .andExpect(header("Authorization", "Bearer synthetic-token"))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                        {"snippet":{"title":"Example"},"status":{"privacyStatus":"private"}}
+                        """))
+                .andRespond(withSuccess("{\"id\":\"PL_example\"}", MediaType.APPLICATION_JSON));
+
+        var response = api.post("playlists", Map.of("part", "snippet"), "synthetic-token",
+                Map.of("snippet", Map.of("title", "Example"), "status", Map.of("privacyStatus", "private")));
+        assertEquals("PL_example", response.path("id").asString());
+        assertThrows(IllegalArgumentException.class,
+                () -> api.post("videos", Map.of(), "synthetic-token", Map.of()));
+        server.verify();
+    }
+
+    @Test
     void mapsErrorsWithoutLeakingGoogleResponseMessages() {
         check(403, "quotaExceeded", RecommendationException.Code.QUOTA_EXCEEDED);
         check(403, "youtubeSignupRequired", RecommendationException.Code.NO_YOUTUBE_CHANNEL);
