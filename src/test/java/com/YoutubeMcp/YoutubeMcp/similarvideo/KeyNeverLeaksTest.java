@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.hamcrest.Matchers;
@@ -79,15 +78,10 @@ class KeyNeverLeaksTest {
                         Matchers.not(Matchers.containsString(KEY)))))
                 .andExpect(header("x-goog-api-key", KEY))
                 .andRespond(request -> answer.get().createResponse(request));
-        QuotaTracker quota = new QuotaTracker(10_000, Clock.systemUTC());
-        YouTubeProvider provider = new CachingYouTubeProvider(new RetryingYouTubeProvider(
-                new QuotaTrackingProvider(new YouTubeApiProvider(builder.build()), quota), d -> { }, () -> 0.5),
-                new CacheProperties(null, null));
-        SimilarVideoService service = new SimilarVideoService(provider, new CandidateService(provider, quota),
-                new SimilarityScorer(ScoringWeights.DEFAULT), quota, new SimilarityProperties(null, null, null, null, null, null));
-
-        McpSchema.CallToolResult result = new SimilarVideosTool(service).findSimilarVideos("abcdEFGhi12", 10);
-        service.destroy();
+        McpSchema.CallToolResult result;
+        try (SimilarVideoTestStack stack = SimilarVideoTestStack.over(builder).build()) {
+            result = stack.tool().findSimilarVideos("abcdEFGhi12", 10);
+        }
 
         String response = ((McpSchema.TextContent) result.content().get(0)).text();
         assertThat(response).as("tool response for %s", scenario).doesNotContain(KEY);

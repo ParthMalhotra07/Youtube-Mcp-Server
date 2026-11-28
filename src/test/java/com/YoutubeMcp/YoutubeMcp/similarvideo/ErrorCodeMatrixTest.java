@@ -11,7 +11,6 @@ import io.modelcontextprotocol.spec.McpSchema;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import java.time.Duration;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -108,17 +107,9 @@ class ErrorCodeMatrixTest {
         RestClient.Builder builder = RestClient.builder().baseUrl(YouTubeApiProvider.BASE_URL);
         MockRestServiceServer youtube = MockRestServiceServer.bindTo(builder).build();
         youtube.expect(manyTimes(), anything()).andRespond(scenario.youtube());
-        QuotaTracker quota = new QuotaTracker(scenario.budget(), Clock.systemUTC());
-        YouTubeProvider provider = new CachingYouTubeProvider(new RetryingYouTubeProvider(
-                new QuotaTrackingProvider(new YouTubeApiProvider(builder.build()), quota), d -> { }, () -> 0.5),
-                new CacheProperties(null, null));
-        SimilarVideoService service = new SimilarVideoService(provider, new CandidateService(provider, quota),
-                new SimilarityScorer(ScoringWeights.DEFAULT), quota,
-                new SimilarityProperties(null, null, null, null, null, null), scenario.timeLimit());
-        try {
-            return new SimilarVideosTool(service).findSimilarVideos(scenario.input(), scenario.maxResults());
-        } finally {
-            service.destroy();
+        try (SimilarVideoTestStack stack = SimilarVideoTestStack.over(builder)
+                .budget(scenario.budget()).timeLimit(scenario.timeLimit()).build()) {
+            return stack.tool().findSimilarVideos(scenario.input(), scenario.maxResults());
         }
     }
 

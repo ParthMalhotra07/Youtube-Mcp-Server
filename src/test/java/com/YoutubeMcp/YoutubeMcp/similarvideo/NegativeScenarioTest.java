@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
-import java.time.Clock;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -47,26 +46,22 @@ class NegativeScenarioTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private MockRestServiceServer youtube;
+    private SimilarVideoTestStack stack;
     private QuotaTracker quota;
-    private SimilarVideoService service;
     private SimilarVideosTool tool;
 
     @BeforeEach
     void buildTheRealStack() {
         RestClient.Builder builder = RestClient.builder().baseUrl(YouTubeApiProvider.BASE_URL);
         youtube = MockRestServiceServer.bindTo(builder).build();
-        quota = new QuotaTracker(BUDGET, Clock.systemUTC());
-        YouTubeProvider charged = new QuotaTrackingProvider(new YouTubeApiProvider(builder.build()), quota);
-        YouTubeProvider provider = new CachingYouTubeProvider(
-                new RetryingYouTubeProvider(charged, delay -> { }, () -> 0.5), new CacheProperties(null, null));
-        service = new SimilarVideoService(provider, new CandidateService(provider, quota),
-                new SimilarityScorer(ScoringWeights.DEFAULT), quota, new SimilarityProperties(null, null, null, null, null, null));
-        tool = new SimilarVideosTool(service);
+        stack = SimilarVideoTestStack.over(builder).budget(BUDGET).build();
+        quota = stack.quota();
+        tool = stack.tool();
     }
 
     @AfterEach
     void stop() {
-        service.destroy();
+        stack.close();
     }
 
     private static String fixture(String name) {
