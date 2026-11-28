@@ -119,7 +119,50 @@ class RecommendationMcpE2ETests {
         assertTrue(response.path("recommendations").get(0).path("profileSignals").toString().contains("term:java"));
         assertTrue(response.path("recommendations").get(0).path("profileSignalSources").toString().contains("liked videos"));
         assertTrue(response.path("disclosures").toString().contains("not watch history"));
-        verify(api).get(eq("search"), anyMap(), eq(SESSION_TOKEN));
+        assertTrue(response.path("recommendations").get(0).path("profileSignals").toString().contains("topic:java"));
+        assertTrue(response.path("disclosures").toString().contains("constrained candidate discovery"));
+        verify(api).get(eq("search"), argThat(params -> "Java programming".equals(params.get("q"))), eq(SESSION_TOKEN));
+    }
+
+    @Test
+    void explicitTopicKeepsRecommendationsOnTopicWhenAccountInterestsDiffer() {
+        when(api.get(eq("videos"), argThat(params -> "like".equals(params.get("myRating"))), eq(SESSION_TOKEN)))
+                .thenReturn(json("""
+                        {"items":[{"id":"AAAAAAAAAAA","snippet":{"title":"Hindi movie explained",
+                        "description":"full story and ending","tags":["movies"],"categoryId":"1",
+                        "channelId":"movie-channel","channelTitle":"Movie channel"}}]}
+                        """));
+        when(api.get(eq("subscriptions"), anyMap(), eq(SESSION_TOKEN))).thenReturn(json("{\"items\":[]}"));
+        when(api.get(eq("playlists"), anyMap(), eq(SESSION_TOKEN))).thenReturn(json("{\"items\":[]}"));
+        when(api.get(eq("search"), argThat(params -> "Java programming for beginners".equals(params.get("q"))), eq(SESSION_TOKEN)))
+                .thenReturn(json("""
+                        {"items":[{"id":{"videoId":"BBBBBBBBBBB"}},{"id":{"videoId":"CCCCCCCCCCC"}}]}
+                        """));
+        when(api.get(eq("videos"), argThat(params -> "BBBBBBBBBBB,CCCCCCCCCCC".equals(params.get("id"))), eq(SESSION_TOKEN)))
+                .thenReturn(json("""
+                        {"items":[
+                        {"id":"BBBBBBBBBBB","snippet":{"title":"Java Programming for Beginners",
+                        "description":"Learn Java programming step by step","tags":["java"],"categoryId":"27",
+                        "channelId":"java-channel","channelTitle":"Java Academy"}},
+                        {"id":"CCCCCCCCCCC","snippet":{"title":"Hindi movie explained",
+                        "description":"full story and ending","tags":["movies"],"categoryId":"1",
+                        "channelId":"movie-channel","channelTitle":"Movie channel"}}
+                        ]}
+                        """));
+
+        var result = mcp.callTool(new McpSchema.CallToolRequest("personalised_video_recommendations",
+                Map.of("topic", "Java programming for beginners", "maxResults", 5)));
+
+        assertFalse(result.isError(), () -> "MCP recommendation failed: " + result.content());
+        JsonNode response = result.structuredContent() == null
+                ? json(((McpSchema.TextContent) result.content().getFirst()).text())
+                : JSON.valueToTree(result.structuredContent());
+        assertTrue(response.path("personalised").asBoolean());
+        assertEquals(1, response.path("recommendations").size());
+        assertEquals("BBBBBBBBBBB", response.path("recommendations").get(0).path("videoId").asString());
+        assertTrue(response.path("recommendations").get(0).path("profileSignals").toString().contains("topic:java"));
+        verify(api).get(eq("search"), argThat(params ->
+                "Java programming for beginners".equals(params.get("q"))), eq(SESSION_TOKEN));
     }
 
     private static JsonNode json(String value) {

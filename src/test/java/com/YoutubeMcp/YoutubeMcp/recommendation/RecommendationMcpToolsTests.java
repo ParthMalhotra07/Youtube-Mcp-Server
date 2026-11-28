@@ -48,4 +48,11 @@ class RecommendationMcpToolsTests {
                 () -> tools.personalisedVideoRecommendations("x".repeat(501), 5, List.of()));
         verifyNoInteractions(reader);
     }
+
+    @Test
+    void rejectsTopicsWithoutSearchableTerms() {
+        assertThrows(IllegalArgumentException.class,
+                () -> tools.personalisedVideoRecommendations("and the", 5, List.of()));
+        verifyNoInteractions(reader);
+    }
 }

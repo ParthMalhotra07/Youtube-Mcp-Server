@@ -95,6 +95,24 @@ class RecommendationRankerTests {
     }
 
     @Test
+    void suppliedTopicFiltersUnrelatedCandidatesAndKeepsItsProvenance() {
+        var account = new AccountSources(source(video("LIKEDVIDE01", "Hindi movie explained", "full story",
+                List.of("movies"), "1", "movie-channel")),
+                new SourceData<>(SourceData.Status.EMPTY, List.of()),
+                new SourceData<>(SourceData.Status.EMPTY, List.of()));
+        var profileFromAccount = new InterestProfileBuilder().build(account, "Java programming");
+        var results = ranker.rank(profileFromAccount, account, List.of(
+                video("AAAAAAAAAAA", "Java programming tutorial", "learn the language", null, "27", "code-channel"),
+                video("BBBBBBBBBBB", "Hindi movie explained", "full story ending", List.of("movies"), "1", "movie-channel")),
+                5, "Java programming", Set.of());
+
+        assertTrue(profileFromAccount.personalised());
+        assertEquals(List.of("AAAAAAAAAAA"), results.stream().map(VideoRecommendation::videoId).toList());
+        assertTrue(results.getFirst().profileSignals().contains("topic:java"));
+        assertEquals(List.of("supplied topic"), results.getFirst().profileSignalSources().get("topic:java"));
+    }
+
+    @Test
     void rejectsInvalidResultLimits() {
         assertThrows(IllegalArgumentException.class, () -> ranker.rank(profile, emptySources(), List.of(), 0));
         assertThrows(IllegalArgumentException.class, () -> ranker.rank(profile, emptySources(), List.of(), 51));
