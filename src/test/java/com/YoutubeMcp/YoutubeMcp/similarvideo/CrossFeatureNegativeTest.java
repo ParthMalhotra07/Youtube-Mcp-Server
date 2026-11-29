@@ -66,14 +66,19 @@ class CrossFeatureNegativeTest extends SharedMcpEndpointSupport {
 
     @Test
     @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
-    void anExhaustedBudgetRefusesSimilarVideosBeforeAnyYouTubeCall() {
-        quota.charge(quota.remaining() - 50); // 50 units left; a request needs 102
-        int before = youtube.requestCount();
+    void anExhaustedBudgetRefusesSimilarVideosBeforeAnyYouTubeCall() throws Exception {
+        try {
+            java.nio.file.Files.deleteIfExists(state.resolve("quota.properties"));
+            quota.charge(quota.remaining() - 50); // 50 units left; a request needs 102
+            int before = youtube.requestCount();
 
-        McpSchema.CallToolResult result = call("find_similar_videos", Map.of("videoUrlOrId", "abcdEFGhi12"));
+            McpSchema.CallToolResult result = call("find_similar_videos", Map.of("videoUrlOrId", "abcdEFGhi12"));
 
-        assertThat(similarVideosErrorCode(result)).isEqualTo("QUOTA_BUDGET_EXCEEDED");
-        assertThat(youtube.requestCount()).isEqualTo(before);
+            assertThat(similarVideosErrorCode(result)).isEqualTo("QUOTA_BUDGET_EXCEEDED");
+            assertThat(youtube.requestCount()).isEqualTo(before);
+        } finally {
+            java.nio.file.Files.deleteIfExists(state.resolve("quota.properties"));
+        }
     }
 
     @Test

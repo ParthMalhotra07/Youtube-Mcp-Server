@@ -1,7 +1,9 @@
 package com.YoutubeMcp.YoutubeMcp.similarvideo;
 
+import com.YoutubeMcp.YoutubeMcp.recommendation.DailyQuotaBudget;
 import java.net.http.HttpClient;
 import java.time.Clock;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -35,8 +37,11 @@ class SimilarVideoConfiguration {
     }
 
     @Bean
-    QuotaTracker quotaTracker(QuotaProperties properties) {
-        return new QuotaTracker(properties.dailyBudget(), Clock.systemUTC());
+    QuotaTracker quotaTracker(QuotaProperties properties, ObjectProvider<DailyQuotaBudget> sharedBudget) {
+        DailyQuotaBudget budget = sharedBudget.getIfAvailable();
+        return budget != null
+                ? new QuotaTracker(budget)
+                : new QuotaTracker(properties.dailyBudget(), Clock.systemUTC());
     }
 
     /**

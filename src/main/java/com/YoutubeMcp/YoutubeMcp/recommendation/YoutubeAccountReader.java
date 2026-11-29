@@ -74,7 +74,7 @@ public final class YoutubeAccountReader implements RecommendationProvider {
     }
 
     public List<VideoMetadata> playlistCandidates(String topic, List<String> candidateIds, String token,
-                                                   DailyQuotaBudget.Reservation reservation) {
+                                                   DailyQuotaBudget.WorkflowReservation reservation) {
         var session = new ReadSession(token, reservation);
         return candidateIds.isEmpty()
                 ? session.searchCandidates(topic, RecommendationRequest.defaults())
@@ -157,21 +157,22 @@ public final class YoutubeAccountReader implements RecommendationProvider {
 
     private <T> T execute(int estimatedUnits, Function<ReadSession, T> operation) {
         String token = tokens.accessToken(); // No identity or token is accepted from the caller.
-        var reservation = budget.reserve(estimatedUnits);
-        return operation.apply(new ReadSession(token, reservation));
+        try (var reservation = budget.reserveWorkflow(estimatedUnits)) {
+            return operation.apply(new ReadSession(token, reservation));
+        }
     }
 
     private final class ReadSession {
         private final String token;
-        private final DailyQuotaBudget.Reservation reservation;
+        private final DailyQuotaBudget.WorkflowReservation reservation;
 
-        private ReadSession(String token, DailyQuotaBudget.Reservation reservation) {
+        private ReadSession(String token, DailyQuotaBudget.WorkflowReservation reservation) {
             this.token = token;
             this.reservation = reservation;
         }
 
         private JsonNode get(String endpoint, Map<String, String> parameters) {
-            reservation.beforeCall();
+            reservation.consume("search".equals(endpoint) ? 100 : 1);
             return api.get(endpoint, parameters, token);
         }
 

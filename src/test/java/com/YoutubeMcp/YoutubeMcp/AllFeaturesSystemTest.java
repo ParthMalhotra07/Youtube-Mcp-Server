@@ -9,6 +9,7 @@ import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTranspor
 import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.net.http.HttpRequest;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -189,12 +190,55 @@ class AllFeaturesSystemTest {
     }
 
     @Nested
-    @DisplayName("4.2 Similar channel discovery (FR-06 to FR-09)")
-    @Disabled("FR-06 to FR-09 pending: no implementation on any branch yet; owner to be assigned by the team")
+    @DisplayName("4.2 Similar channel discovery (assignment FR-2)")
     class SimilarChannelDiscovery {
 
+        @BeforeEach
+        void present() {
+            requireTool("find_similar_channels");
+        }
+
         @Test
-        void pending() {
+        void isListedAsAReadOnlyToolThatNeedsOnlyAChannel() {
+            McpSchema.Tool tool = tool("find_similar_channels");
+
+            assertThat(tool.inputSchema().get("required")).isEqualTo(List.of("channelUrlHandleOrId"));
+            assertThat(tool.annotations().readOnlyHint()).isTrue();
+        }
+
+        @Test
+        void returnsRankedSimilarChannelsForCanonicalUrlAndHandle() {
+            JsonNode byUrl = json(call("find_similar_channels", Map.of(
+                    "channelUrlHandleOrId", "https://www.youtube.com/channel/UCseedChannel00000000001",
+                    "maxResults", 5)));
+
+            assertThat(byUrl.get("seedChannelId").asString()).isEqualTo("UCseedChannel00000000001");
+            assertThat(byUrl.get("results")).isNotEmpty();
+            JsonNode first = byUrl.get("results").get(0);
+            assertThat(first.get("rank").asInt()).isEqualTo(1);
+            assertThat(first.get("url").asString()).startsWith("https://www.youtube.com/channel/");
+            assertThat(first.get("similarityScore").asDouble()).isBetween(0.0, 1.0);
+            assertThat(byUrl.get("disclaimer").asString()).startsWith("Metadata-based similarity");
+
+            JsonNode byHandle = json(call("find_similar_channels", Map.of(
+                    "channelUrlHandleOrId", "@MachineLearningExplained",
+                    "maxResults", 5)));
+            assertThat(byHandle.get("seedChannelId").asString()).isEqualTo("UCseedChannel00000000001");
+        }
+
+        @Test
+        void reportsUnsupportedCustomUrlsAndUnavailableChannelsClearly() {
+            McpSchema.CallToolResult customUrl = call("find_similar_channels",
+                    Map.of("channelUrlHandleOrId", "https://www.youtube.com/c/LegacyChannel"));
+            McpSchema.CallToolResult unavailable = call("find_similar_channels",
+                    Map.of("channelUrlHandleOrId", "UCzzzzzzzzzzzzzzzzzzzzzz"));
+
+            assertThat(customUrl.isError()).isTrue();
+            assertThat(json(customUrl).get("error").get("code").asString()).isEqualTo("UNSUPPORTED_URL");
+            assertThat(json(customUrl).get("error").get("message").asString())
+                    .contains("handle").contains("/channel/");
+            assertThat(unavailable.isError()).isTrue();
+            assertThat(json(unavailable).get("error").get("code").asString()).isEqualTo("CHANNEL_UNAVAILABLE");
         }
     }
 
@@ -292,16 +336,60 @@ class AllFeaturesSystemTest {
         }
 
         @Test
-        @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
-        void anOverBudgetRequestIsRefusedBeforeAnyYouTubeCall() {
-            requireTool("find_similar_videos");
-            quota.charge(quota.remaining() - 50);
+        void capabilitiesAndQuotaResourcesAreDiscoverableAndReadableWithZeroApiCalls() {
+            List<String> uris = mcp.listResources().resources().stream().map(McpSchema.Resource::uri).toList();
+            assertThat(uris).contains("youtube://capabilities", "youtube://quota");
+
             int before = youtube.requestCount();
 
-            McpSchema.CallToolResult result = call("find_similar_videos", Map.of("videoUrlOrId", "abcdEFGhi12"));
+            McpSchema.ReadResourceResult capResult = mcp.readResource(new McpSchema.ReadResourceRequest("youtube://capabilities"));
+            String capText = ((McpSchema.TextResourceContents) capResult.contents().get(0)).text();
+            responses.add(capText);
+            JsonNode capJson = JSON.readTree(capText);
 
-            assertThat(json(result).get("error").get("code").asString()).isEqualTo("QUOTA_BUDGET_EXCEEDED");
+            assertThat(capJson.get("oauthFeaturesEnabled").asBoolean()).isTrue();
+            assertThat(capJson.get("makesYouTubeApiCalls").asBoolean()).isFalse();
+            List<String> capTools = new ArrayList<>();
+            capJson.get("tools").forEach(t -> capTools.add(t.get("name").asString()));
+            assertThat(capTools).contains(
+                    "find_similar_videos",
+                    "find_similar_channels",
+                    "personalised_video_recommendations",
+                    "analyze_youtube_engagement",
+                    "propose_youtube_playlist",
+                    "create_confirmed_youtube_playlist");
+
+            McpSchema.ReadResourceResult quotaResult = mcp.readResource(new McpSchema.ReadResourceRequest("youtube://quota"));
+            String quotaText = ((McpSchema.TextResourceContents) quotaResult.contents().get(0)).text();
+            responses.add(quotaText);
+            JsonNode quotaJson = JSON.readTree(quotaText);
+
+            assertThat(quotaJson.get("isLocalEstimate").asBoolean()).isTrue();
+            assertThat(quotaJson.get("makesYouTubeApiCalls").asBoolean()).isFalse();
+            assertThat(quotaJson.get("dailyBudget").asInt()).isEqualTo(10_000);
+            assertThat(quotaJson.get("estimateNotice").asString()).containsIgnoringCase("local estimate");
+
             assertThat(youtube.requestCount()).isEqualTo(before);
+        }
+
+        @Test
+        @DirtiesContext(methodMode = DirtiesContext.MethodMode.AFTER_METHOD)
+        void anOverBudgetRequestIsRefusedBeforeAnyYouTubeCall() throws Exception {
+            try {
+                requireTool("find_similar_videos");
+                int toCharge = quota.remaining() - 50;
+                if (toCharge > 0) {
+                    quota.charge(toCharge);
+                }
+                int before = youtube.requestCount();
+
+                McpSchema.CallToolResult result = call("find_similar_videos", Map.of("videoUrlOrId", "abcdEFGhi12"));
+
+                assertThat(json(result).get("error").get("code").asString()).isEqualTo("QUOTA_BUDGET_EXCEEDED");
+                assertThat(youtube.requestCount()).isEqualTo(before);
+            } finally {
+                Files.deleteIfExists(state.resolve("quota.properties"));
+            }
         }
 
         @Test

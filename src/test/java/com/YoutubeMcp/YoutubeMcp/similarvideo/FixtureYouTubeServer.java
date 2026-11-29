@@ -39,7 +39,10 @@ public final class FixtureYouTubeServer {
 
     private final RestClient.Builder builder;
     private final Map<String, JsonNode> catalogue = new LinkedHashMap<>();
+    private final Map<String, JsonNode> channelCatalogue = new LinkedHashMap<>();
+    private final Map<String, JsonNode> handleCatalogue = new LinkedHashMap<>();
     private final JsonNode searchResult;
+    private final JsonNode channelSearchResult;
     private final AtomicInteger requests = new AtomicInteger();
 
     public FixtureYouTubeServer() {
@@ -54,7 +57,17 @@ public final class FixtureYouTubeServer {
                 catalogue.put(item.get("id").asString(), item);
             }
         }
+        for (String name : List.of("channel/channel_seed", "channel/channel_batch")) {
+            for (JsonNode item : read(name).get("items")) {
+                channelCatalogue.put(item.get("id").asString(), item);
+            }
+        }
+        JsonNode seedChannel = channelCatalogue.get("UCseedChannel00000000001");
+        if (seedChannel != null) {
+            handleCatalogue.put("@machinelearningexplained", seedChannel);
+        }
         this.searchResult = read("search_ok");
+        this.channelSearchResult = read("channel/channel_search");
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
         server.expect(manyTimes(), anything()).andRespond(request -> answer(request.getURI()));
     }
@@ -72,11 +85,14 @@ public final class FixtureYouTubeServer {
     private MockClientHttpResponse answer(URI uri) {
         requests.incrementAndGet();
         String path = uri.getPath();
+        var queryParams = UriComponentsBuilder.fromUri(uri).build(true).getQueryParams();
         JsonNode body;
         if (path.endsWith("/search")) {
-            body = searchResult;
+            body = "channel".equals(queryParams.getFirst("type")) ? channelSearchResult : searchResult;
         } else if (path.endsWith("/videos")) {
-            body = videos(UriComponentsBuilder.fromUri(uri).build(true).getQueryParams().getFirst("id"));
+            body = videos(queryParams.getFirst("id"));
+        } else if (path.endsWith("/channels")) {
+            body = channels(queryParams.getFirst("id"), queryParams.getFirst("forHandle"));
         } else {
             return new MockClientHttpResponse(new byte[0], HttpStatus.NOT_FOUND);
         }
@@ -84,6 +100,32 @@ public final class FixtureYouTubeServer {
                 JSON.writeValueAsBytes(body), HttpStatus.OK);
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
         return response;
+    }
+
+    private JsonNode channels(String encodedIds, String encodedHandle) {
+        ObjectNode body = JSON.createObjectNode();
+        ArrayNode items = body.putArray("items");
+        if (encodedHandle != null) {
+            String decoded = java.net.URLDecoder.decode(encodedHandle, StandardCharsets.UTF_8)
+                    .toLowerCase(java.util.Locale.ROOT);
+            if (!decoded.startsWith("@")) {
+                decoded = "@" + decoded;
+            }
+            JsonNode item = handleCatalogue.get(decoded);
+            if (item != null) {
+                items.add(item);
+            }
+            return body;
+        }
+        if (encodedIds != null) {
+            for (String id : java.net.URLDecoder.decode(encodedIds, StandardCharsets.UTF_8).split(",")) {
+                JsonNode item = channelCatalogue.get(id);
+                if (item != null) {
+                    items.add(item);
+                }
+            }
+        }
+        return body;
     }
 
     private JsonNode videos(String encodedIds) {

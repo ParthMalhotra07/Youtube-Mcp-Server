@@ -13,7 +13,7 @@ Run it locally:
 3. Start the server: `./mvnw spring-boot:run`.
 4. Run the tests, which need no real key: `YOUTUBE_API_KEY=test ./mvnw verify`.
 
-Each call uses about 102 units of the daily YouTube quota; repeated calls are cached. Details: [tool contract, errors, quota and settings](docs/similar-video-discovery.md), [traceability](docs/traceability/similar-video-discovery.md), [test evidence](docs/testing/similar-video-discovery.md).
+Each call uses about 102 units of the daily YouTube quota; repeated calls are cached. Details: [tool contract, errors, quota and settings](docs/similar-video-discovery.md), [similar channels, MCP resources, and unified quota](docs/similar-channels-and-resources.md), [traceability](docs/traceability/similar-video-discovery.md), [test evidence](docs/testing/similar-video-discovery.md).
 
 ## Full execution (all features, after the feature branches are merged)
 

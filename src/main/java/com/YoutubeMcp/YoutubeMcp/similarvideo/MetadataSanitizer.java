@@ -54,7 +54,7 @@ public final class MetadataSanitizer {
      * Removes characters that are invisible or can disguise text, turns control characters into
      * spaces, collapses whitespace and caps the length.
      */
-    static String clean(String text, int maxLength) {
+    public static String clean(String text, int maxLength) {
         if (text == null) {
             return "";
         }

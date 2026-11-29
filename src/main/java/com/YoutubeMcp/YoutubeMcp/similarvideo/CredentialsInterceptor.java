@@ -7,11 +7,11 @@ import org.springframework.http.client.ClientHttpRequestInterceptor;
 import org.springframework.http.client.ClientHttpResponse;
 
 /** Adds the credentials to every outgoing YouTube request. */
-final class CredentialsInterceptor implements ClientHttpRequestInterceptor {
+public final class CredentialsInterceptor implements ClientHttpRequestInterceptor {
 
     private final YouTubeCredentials credentials;
 
-    CredentialsInterceptor(YouTubeCredentials credentials) {
+    public CredentialsInterceptor(YouTubeCredentials credentials) {
         this.credentials = credentials;
     }
 

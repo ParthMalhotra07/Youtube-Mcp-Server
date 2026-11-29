@@ -16,6 +16,7 @@ Open `brain/` as an Obsidian vault and start here. Use the same folders in a Mar
 - [[projects/ai-session-personalised-recommendations|Recommendations AI session]] records the implementation and verification work.
 - [[resources/personalised-recommendations-profile|Recommendation profile signals]] distills the metadata and cache policy.
 - [[projects/engagement-and-playlists|Engagement analysis and playlist creation]] links FR-10–18 to research, implementation and test evidence.
+- [[projects/similar-channels-resources-quota|Similar channels, MCP resources, and unified quota]] links assignment FR-2, SRS FR-01/FR-02, and NFR-03/TQ-6 to implementation and verification.
 - [[areas/knowledge-base-maintenance|Knowledge base maintenance]] explains note intake, refinement and evidence-based queries.
 - [[resources/local-verification-and-ci|Local verification and CI]] describes the offline checks and the separate live smoke run.
 - [[schema|Note format]] and [[log|Run log]] record the vault conventions and completed runs.

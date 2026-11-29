@@ -134,20 +134,21 @@ public class SimilarVideoService implements DisposableBean {
     public SimilarVideoResult findSimilar(String videoUrlOrId, int maxResults) {
         String videoId = VideoIdParser.extract(videoUrlOrId);
 
-        // The whole request (source, search, one batch) must fit the budget before any call is made.
-        quota.ensureAvailable(QuotaEstimator.estimateSimilarVideoRequest(CandidateService.MAX_CANDIDATES));
+        // Reserve the workflow upper bound upfront before any API call (NFR-03, TQ-6);
+        // provider calls draw from this hold without double-counting, and cache hits release unused hold.
+        try (var scope = quota.beginWorkflow(QuotaEstimator.estimateSimilarVideoRequest(CandidateService.MAX_CANDIDATES))) {
+            VideoMetadata source = provider.getVideo(videoId);
+            CandidateResult candidates = candidateService.findCandidates(source, CandidateService.MAX_CANDIDATES);
+            List<ScoredVideo> ranked = Ranker.rank(scorer.score(source, candidates.candidates()), maxResults,
+                    properties.minimumScore());
 
-        VideoMetadata source = provider.getVideo(videoId);
-        CandidateResult candidates = candidateService.findCandidates(source, CandidateService.MAX_CANDIDATES);
-        List<ScoredVideo> ranked = Ranker.rank(scorer.score(source, candidates.candidates()), maxResults,
-                properties.minimumScore());
-
-        List<SimilarVideoResult.SimilarVideo> items = new ArrayList<>();
-        for (int i = 0; i < ranked.size(); i++) {
-            items.add(toItem(i + 1, ranked.get(i)));
+            List<SimilarVideoResult.SimilarVideo> items = new ArrayList<>();
+            for (int i = 0; i < ranked.size(); i++) {
+                items.add(toItem(i + 1, ranked.get(i)));
+            }
+            return new SimilarVideoResult(toSource(source), items, METHOD, DISCLAIMER,
+                    SimilarVideoResult.UNTRUSTED_FIELDS, SimilarVideoResult.UNTRUSTED_CONTENT_NOTICE, candidates.notices());
         }
-        return new SimilarVideoResult(toSource(source), items, METHOD, DISCLAIMER,
-                SimilarVideoResult.UNTRUSTED_FIELDS, SimilarVideoResult.UNTRUSTED_CONTENT_NOTICE, candidates.notices());
     }
 
     private static SimilarVideoResult.SourceVideo toSource(VideoMetadata video) {

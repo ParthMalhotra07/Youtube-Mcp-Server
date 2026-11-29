@@ -58,19 +58,20 @@ public class PlaylistWorkflow {
         Owner previousOwner = replaces == null ? null : proposals.ownerForPrincipal(principal, replaces.proposalId());
         String token = tokens.accessFor(principal, false);
         // Keep the shared ledger's conservative 100-unit estimate for each search page.
-        var reservation = quota.reserve(ids.isEmpty() ? 202 : 2);
-        var owner = new Owner(principal, channelId(token, reservation));
-        if (previousOwner != null && !previousOwner.equals(owner)) {
-            throw new IllegalArgumentException("Reconnect the YouTube channel that owns the preview");
+        try (var reservation = quota.reserveWorkflow(ids.isEmpty() ? 202 : 2)) {
+            var owner = new Owner(principal, channelId(token, reservation));
+            if (previousOwner != null && !previousOwner.equals(owner)) {
+                throw new IllegalArgumentException("Reconnect the YouTube channel that owns the preview");
+            }
+            var request = new Request(constraints.title(), owner.channelId(), constraints.topic(),
+                    constraints.targetDurationSeconds(), constraints.maxVideoDurationSeconds(), constraints.preferredLanguage());
+            var candidates = reader.playlistCandidates(request.topic(), ids, token, reservation).stream()
+                    .filter(video -> video.title() != null && !video.title().isBlank())
+                    .map(video -> new Candidate(video.videoId(), video.title(), video.durationSeconds(), video.language()))
+                    .toList();
+            Preview preview = PlaylistPlanner.preview(request, candidates);
+            return replaces == null ? proposals.create(owner, preview) : proposals.revise(owner, replaces, preview);
         }
-        var request = new Request(constraints.title(), owner.channelId(), constraints.topic(),
-                constraints.targetDurationSeconds(), constraints.maxVideoDurationSeconds(), constraints.preferredLanguage());
-        var candidates = reader.playlistCandidates(request.topic(), ids, token, reservation).stream()
-                .filter(video -> video.title() != null && !video.title().isBlank())
-                .map(video -> new Candidate(video.videoId(), video.title(), video.durationSeconds(), video.language()))
-                .toList();
-        Preview preview = PlaylistPlanner.preview(request, candidates);
-        return replaces == null ? proposals.create(owner, preview) : proposals.revise(owner, replaces, preview);
     }
 
     public Proposal read(String principal, UUID proposalId) {
@@ -104,27 +105,31 @@ public class PlaylistWorkflow {
         }
 
         String token;
-        DailyQuotaBudget.Reservation reservation;
+        DailyQuotaBudget.WorkflowReservation reservation = null;
         try {
             token = tokens.accessFor(principal, true);
             int reconcileCalls = previous != null && previous.createAttempted() ? 2 * MAX_PAGES : 0;
             int createCost = previous == null || !previous.createAttempted() ? WRITE_COST : 0;
             int alreadyAdded = previous == null ? 0 : previous.addedCount();
             int insertCost = WRITE_COST * (preview.videos().size() - alreadyAdded);
-            reservation = quota.reserve(1 + reconcileCalls + createCost + insertCost);
+            reservation = quota.reserveWorkflow(1 + reconcileCalls + createCost + insertCost);
             if (!owner.channelId().equals(channelId(token, reservation))) {
                 throw new RecommendationException(Code.AUTH_REQUIRED);
             }
         } catch (RecommendationException failure) {
+            if (reservation != null) reservation.close();
             if (previous == null) throw failure;
             return outcome(preview, previous, previous.playlistId() == null ? "FAILED" : "PARTIAL",
                     "PREFLIGHT", failure.code().name(), failure.getMessage(), null);
+        } catch (RuntimeException failure) {
+            if (reservation != null) reservation.close();
+            throw failure;
         }
 
         Progress progress = proposals.beginWrite(owner, reference);
         String stage = "CREATE_PLAYLIST";
         boolean inserting = false;
-        try {
+        try (var activeReservation = reservation) {
             if (progress.playlistId() == null && progress.createAttempted()) {
                 stage = "RECONCILE_PLAYLIST";
                 String id = findCreatedPlaylist(reference, token, reservation);
@@ -162,7 +167,7 @@ public class PlaylistWorkflow {
             stage = "INSERT_VIDEOS";
             while (progress.addedCount() < preview.videos().size()) {
                 String videoId = preview.videos().get(progress.addedCount()).videoId();
-                reservation.beforeCall();
+                reservation.consume(WRITE_COST);
                 progress = new Progress(true, progress.playlistId(), progress.addedCount(), true, false);
                 proposals.saveProgress(owner, reference, progress);
                 inserting = true;
@@ -204,8 +209,8 @@ public class PlaylistWorkflow {
         return candidateIds.stream().distinct().toList();
     }
 
-    private String channelId(String token, DailyQuotaBudget.Reservation reservation) {
-        reservation.beforeCall();
+    private String channelId(String token, DailyQuotaBudget.WorkflowReservation reservation) {
+        reservation.consume(1);
         JsonNode items = api.get("channels", Map.of("part", "id", "mine", "true", "maxResults", "1",
                 "fields", "items(id)"), token).path("items");
         if (items.isEmpty()) {
@@ -215,17 +220,17 @@ public class PlaylistWorkflow {
     }
 
     private String createPlaylist(Preview preview, Reference reference, String token,
-                                  DailyQuotaBudget.Reservation reservation) {
-        reservation.beforeCall();
+                                  DailyQuotaBudget.WorkflowReservation reservation) {
+        reservation.consume(WRITE_COST);
         return requiredId(api.post("playlists", Map.of("part", "snippet,status", "fields", "id"), token,
                 Map.of("snippet", Map.of("title", preview.request().title(), "description", marker(reference)),
                         "status", Map.of("privacyStatus", "private"))));
     }
 
-    private String findCreatedPlaylist(Reference reference, String token, DailyQuotaBudget.Reservation reservation) {
+    private String findCreatedPlaylist(Reference reference, String token, DailyQuotaBudget.WorkflowReservation reservation) {
         var next = "";
         for (int page = 0; page < MAX_PAGES; page++) {
-            reservation.beforeCall();
+            reservation.consume(1);
             JsonNode response = api.get("playlists", Map.of("part", "snippet", "mine", "true",
                     "maxResults", "50", "fields", "nextPageToken,items(id,snippet/description)",
                     "pageToken", next), token);
@@ -241,11 +246,11 @@ public class PlaylistWorkflow {
     }
 
     private int verifyPrefix(Preview preview, String playlistId, String token,
-                             DailyQuotaBudget.Reservation reservation) {
+                             DailyQuotaBudget.WorkflowReservation reservation) {
         var positions = new TreeMap<Integer, String>();
         String next = "";
         for (int page = 0; page < MAX_PAGES; page++) {
-            reservation.beforeCall();
+            reservation.consume(1);
             JsonNode response = api.get("playlistItems", Map.of("part", "snippet", "playlistId", playlistId,
                     "maxResults", "50", "pageToken", next,
                     "fields", "nextPageToken,items(snippet(position,resourceId/videoId))"), token);

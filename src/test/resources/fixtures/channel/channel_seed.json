@@ -1,0 +1,23 @@
+{
+  "items": [
+    {
+      "id": "UCseedChannel00000000001",
+      "snippet": {
+        "title": "Machine Learning Explained",
+        "description": "Deep dives into machine learning, neural networks and AI research.",
+        "defaultLanguage": "en",
+        "country": "US"
+      },
+      "topicDetails": {
+        "topicCategories": [
+          "https://en.wikipedia.org/wiki/Technology",
+          "https://en.wikipedia.org/wiki/Science"
+        ]
+      },
+      "statistics": {
+        "subscriberCount": "500000",
+        "videoCount": "300"
+      }
+    }
+  ]
+}
