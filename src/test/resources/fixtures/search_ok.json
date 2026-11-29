@@ -1,0 +1,8 @@
+{
+  "items": [
+    { "id": { "videoId": "aaaaaaaaaaa" } },
+    { "id": { "videoId": "bbbbbbbbbbb" } },
+    { "id": { "kind": "youtube#channel" } },
+    { "id": { "videoId": "ccccccccccc" } }
+  ]
+}

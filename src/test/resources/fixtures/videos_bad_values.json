@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "id": "abcdEFGhi12",
+      "snippet": {
+        "title": "Video With Bad Values",
+        "tags": ["ok", 42, null],
+        "publishedAt": "not-a-date"
+      },
+      "contentDetails": {
+        "duration": "garbage"
+      }
+    }
+  ]
+}
