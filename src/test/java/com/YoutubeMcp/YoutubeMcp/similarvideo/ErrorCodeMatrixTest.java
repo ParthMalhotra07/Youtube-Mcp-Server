@@ -20,6 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseCreator;
@@ -28,7 +29,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Final pass (Day 8): every {@link ErrorCode} has at least one test that produces it through the full
+ * Every {@link ErrorCode} has at least one test that produces it through the full
  * real stack and the MCP tool. The {@code switch} below has no {@code default}, so adding a new error
  * code without a scenario here does not compile.
  */
@@ -88,7 +89,7 @@ class ErrorCodeMatrixTest {
             case UPSTREAM_UNAVAILABLE -> Scenario.youtube(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
             case NETWORK_ERROR -> Scenario.youtube(withException(new IOException("connection reset")));
             case INVALID_RESPONSE -> Scenario.youtube(withSuccess("not json", MediaType.APPLICATION_JSON));
-            case API_ERROR -> Scenario.youtube(withStatus(HttpStatus.I_AM_A_TEAPOT));
+            case API_ERROR -> Scenario.youtube(withStatus(HttpStatusCode.valueOf(418)));
             case RESPONSE_TIMEOUT -> new Scenario(SOURCE_ID, 10, request -> {
                 try {
                     Thread.sleep(3_000);

@@ -99,7 +99,7 @@ abstract class SharedMcpEndpointSupport {
 
     /** Calls a tool; a failure must come back as a result, never as a transport error. */
     McpSchema.CallToolResult call(String tool, Map<String, Object> arguments) {
-        McpSchema.CallToolResult result = mcp.callTool(new McpSchema.CallToolRequest(tool, arguments));
+        McpSchema.CallToolResult result = mcp.callTool(McpSchema.CallToolRequest.builder(tool).arguments(arguments).build());
         responses.add(String.valueOf(result.content()) + result.structuredContent());
         return result;
     }

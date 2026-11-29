@@ -106,8 +106,8 @@ class CandidateQueryBuilderTest {
 
     @Test
     void keepsPersianTitleWordsWholeAcrossAZeroWidthNonJoiner() {
-        // Regression (Day 8): the query builder had its own word splitter that cut words at U+200C,
-        // the same defect the tokenizer had on Day 4. It now uses the shared tokenizer.
+        // Regression: the query builder once had its own word splitter that cut words at U+200C,
+        // the same defect the tokenizer had earlier. It now uses the shared tokenizer.
         String word = "می‌خواهم";
 
         assertThat(CandidateQueryBuilder.build(source(word, List.of()))).isEqualTo(word);
