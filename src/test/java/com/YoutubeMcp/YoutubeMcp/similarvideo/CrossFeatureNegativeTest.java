@@ -20,7 +20,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.util.ClassUtils;
 
 /**
- * Cross-feature negative tests (Day 9) through the shared MCP endpoint: invalid video IDs, an exhausted
+ * Cross-feature negative tests through the shared MCP endpoint: invalid video IDs, an exhausted
  * quota budget and an expired Google token. Every failure must come back as a tool error result, never
  * a transport error, must not leak credentials, and one feature's failure must not break another.
  *

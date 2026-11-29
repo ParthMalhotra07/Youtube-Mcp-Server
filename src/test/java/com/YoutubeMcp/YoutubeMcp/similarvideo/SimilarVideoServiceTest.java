@@ -24,7 +24,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 class SimilarVideoServiceTest {
 
     private static final String SOURCE_ID = "srcVideo001";
-    private static final SimilarityProperties DEFAULTS = new SimilarityProperties(null, null, null, null, null, null);
+    private static final SimilarityProperties DEFAULTS = new SimilarityProperties(null, null, null, null, null, null, null);
 
     private YouTubeProvider provider;
     private QuotaTracker quota;

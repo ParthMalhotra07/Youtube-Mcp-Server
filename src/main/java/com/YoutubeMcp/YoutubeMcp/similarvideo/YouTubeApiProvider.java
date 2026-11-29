@@ -157,7 +157,6 @@ public class YouTubeApiProvider implements YouTubeProvider {
         } else if (reasons.stream().anyMatch(NOT_ENABLED_REASONS::contains)) {
             code = ErrorCode.API_NOT_ENABLED;
         } else if (status == 401 || reasons.stream().anyMatch(AUTH_REASONS::contains)) {
-            // expired or missing credentials, including an OAuth token if one is ever used (NFR-SEC07)
             code = ErrorCode.AUTHENTICATION_FAILED;
         } else if (status == 404) {
             code = ErrorCode.VIDEO_UNAVAILABLE;
@@ -183,8 +182,8 @@ public class YouTubeApiProvider implements YouTubeProvider {
             for (JsonNode detail : error.path("details")) {
                 reasons.add(detail.path("reason").asString(""));
             }
-        } catch (RuntimeException ignored) {
-            // body is not JSON: fall back to the status code alone
+        } catch (RuntimeException notJson) {
+            return Set.of();
         }
         return reasons;
     }

@@ -41,7 +41,7 @@ class ErrorLoggingTest {
                 .filter(spec -> spec.tool().name().equals("find_similar_videos")).findFirst().orElseThrow();
 
         McpSchema.CallToolResult result = tool.callHandler().apply(null,
-                new McpSchema.CallToolRequest("find_similar_videos", Map.of("videoUrlOrId", "abcdEFGhi12")));
+                McpSchema.CallToolRequest.builder("find_similar_videos").arguments(Map.of("videoUrlOrId", "abcdEFGhi12")).build());
 
         assertThat(result.isError()).isTrue();
         String errorLine = output.getAll().lines().filter(line -> line.contains("Unexpected failure"))
@@ -57,7 +57,7 @@ class ErrorLoggingTest {
                 .filter(spec -> spec.tool().name().equals("find_similar_videos")).findFirst().orElseThrow();
 
         tool.callHandler().apply(null,
-                new McpSchema.CallToolRequest("find_similar_videos", Map.of("videoUrlOrId", "abcdEFGhi12")));
+                McpSchema.CallToolRequest.builder("find_similar_videos").arguments(Map.of("videoUrlOrId", "abcdEFGhi12")).build());
 
         assertThat(output.getAll()).contains("Similar-videos request failed: RATE_LIMITED").doesNotContain(KEY);
     }

@@ -19,6 +19,7 @@ The tool is marked read-only, non-destructive, idempotent and open-world. It nee
 
 ```json
 {
+  "status": "success",
   "source": {"videoId": "...", "title": "...", "channelTitle": "...", "url": "https://www.youtube.com/watch?v=..."},
   "items": [
     {"rank": 1, "videoId": "...", "title": "...", "channelTitle": "...", "url": "...",
@@ -32,8 +33,10 @@ The tool is marked read-only, non-destructive, idempotent and open-world. It nee
 }
 ```
 
+- `status` is always `"success"` here and `"failure"` on an error, so a client can check one field.
 - `similarityScore` is between 0 and 1, rounded to three decimals.
-- `coverage` is the share of the scoring weight that came from signals known for both videos (1.0 = all known, 0.55 = text only).
+- `coverage` is the share of the scoring weight that came from signals known for both videos (1.0 = all known, 0.60 = text only).
+- `items[].videoId` values can be passed as `candidateIds` to the playlist tool (`propose_youtube_playlist`, at most 50), which shows a preview that the user must approve before anything is written.
 - An unknown length is shown as `"durationText": "unavailable"` with `"duration": null`, never as 0.
 - Videos below the minimum score (default 0.05) are left out, so a list can be shorter than `maxResults`.
 - Only the fields above leave the server. Descriptions, tags, channel and category IDs, quota numbers and credentials are never returned.
@@ -41,7 +44,7 @@ The tool is marked read-only, non-destructive, idempotent and open-world. It nee
 ### Errors (`isError: true`)
 
 ```json
-{"error": {"code": "VIDEO_UNAVAILABLE", "message": "The video is private, deleted or unavailable."}}
+{"status": "failure", "error": {"code": "VIDEO_UNAVAILABLE", "message": "The video is private, deleted or unavailable."}}
 ```
 
 The tool never throws. Messages are fixed text and never contain the input, a URL, a response body or a key.
@@ -74,18 +77,19 @@ A request costs about **102 units** of the default 10,000-unit daily quota, whic
 1. Parse and validate the URL or ID (FR-01).
 2. Check the quota budget for the whole request.
 3. Fetch the source video's metadata (FR-02) and clean it: control and invisible characters removed, lengths capped, identifiers checked.
-4. Search YouTube with up to four title words and five tags, then fetch up to 50 candidates in one batch (FR-03).
-5. Score each candidate (FR-03) as a weighted average of five signals:
+4. Search YouTube with the top eight TF-IDF terms of the title and tags (a title word counts 3, a tag word 2), then fetch up to 50 candidates in one batch (FR-03).
+5. Score each candidate (FR-03) as a weighted average of six signals:
 
    | Signal | Weight | Measure |
    | --- | --- | --- |
-   | Text | 0.55 | TF-IDF cosine of title (x3), tags (x2) and description (x1) |
-   | Tags | 0.20 | shared tags over all distinct tags |
-   | Category | 0.10 | same YouTube category |
+   | Text | 0.60 | TF-IDF cosine of title (x3), tags (x2) and description (x1) |
+   | Category | 0.15 | same YouTube category |
    | Channel | 0.10 | same channel |
-   | Duration | 0.05 | shorter length over longer length |
+   | Duration | 0.10 | shorter length over longer length |
+   | Recency | 0.05 | 1 for a video published now, halving every year of age |
+   | Tags | 0.00 | shared tags over all distinct tags; off by default because tags already count in the text signal |
 
-   A signal that is unknown for either video (no tags, no category, unknown or zero length) is left out and the other weights are renormalised, so missing data is neither a match nor a mismatch (BR-05).
+   A signal that is unknown for either video (no tags, no category, unknown or zero length, unknown publish date) is left out and the other weights are renormalised, so missing data is neither a match nor a mismatch (BR-05).
 6. Rank by score, then newest first, then video ID, drop candidates below the minimum score, and return the top `maxResults` (FR-04).
 
 ## Configuration
@@ -96,10 +100,12 @@ A request costs about **102 units** of the default 10,000-unit daily quota, whic
 | `youtube.connect-timeout`, `youtube.read-timeout` | 5s, 10s | per YouTube call |
 | `youtube.quota.daily-budget` | 10000 | more than 0 |
 | `youtube.cache.ttl`, `youtube.cache.unavailable-ttl` | 6h, 30m | more than 0; ttl at most 24h; unavailable-ttl at most ttl |
-| `youtube.similarity.text-weight` (and `tags-`, `category-`, `channel-`, `duration-weight`) | 0.55, 0.20, 0.10, 0.10, 0.05 | each 0 to 1, together 1.0 |
+| `youtube.similarity.text-weight` (and `tags-`, `category-`, `channel-`, `duration-`, `recency-weight`) | 0.60, 0.00, 0.15, 0.10, 0.10, 0.05 | each 0 to 1, together 1.0 |
 | `youtube.similarity.minimum-score` | 0.05 | 0 to 1 |
 
 A setting outside its rule stops the server at startup with a message naming it.
+
+A page per class, with the reasoning behind individual lines, is in the [code guide](code/similar-video-discovery/README.md).
 
 ## Security
 

@@ -14,9 +14,9 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Regression guard (Day 8): source and test files of this feature must not contain a literal shaped
+ * Regression guard: source and test files of this feature must not contain a literal shaped
  * like a Google API key. Even a made-up one trips the team's secret scan in CI (Gitleaks rule
- * {@code gcp-api-key}), which happened with two Day 7 tests. Build such values at runtime instead.
+ * {@code gcp-api-key}), which happened with two earlier tests. Build such values at runtime instead.
  */
 class NoSecretLiteralsTest {
 

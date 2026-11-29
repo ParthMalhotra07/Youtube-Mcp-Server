@@ -30,7 +30,7 @@ public final class SimilarVideoTestStack implements AutoCloseable {
                 new CacheProperties(null, null));
         this.service = new SimilarVideoService(provider, new CandidateService(provider, quota),
                 new SimilarityScorer(ScoringWeights.DEFAULT), quota,
-                new SimilarityProperties(null, null, null, null, null, null), timeLimit);
+                new SimilarityProperties(null, null, null, null, null, null, null), timeLimit);
         this.tool = new SimilarVideosTool(service);
     }
 

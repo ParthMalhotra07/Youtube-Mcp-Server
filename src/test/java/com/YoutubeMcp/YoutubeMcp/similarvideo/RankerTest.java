@@ -13,7 +13,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 class RankerTest {
 
-    private static final SimilaritySignals SIGNALS = new SimilaritySignals(0.0, null, null, null, null);
+    private static final SimilaritySignals SIGNALS = new SimilaritySignals(0.0, null, null, null, null, null);
 
     private static ScoredVideo scored(String id, double score, Instant publishedAt) {
         var video = new VideoMetadata(id, "t", "", List.of(), null, null, null, publishedAt, null, null);

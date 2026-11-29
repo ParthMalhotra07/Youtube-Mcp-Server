@@ -40,7 +40,7 @@ class FixtureYouTubeConfigurationTest {
         SyncToolSpecification tool = toolSpecs.stream()
                 .filter(spec -> spec.tool().name().equals("find_similar_videos")).findFirst().orElseThrow();
         return tool.callHandler().apply(null,
-                new McpSchema.CallToolRequest("find_similar_videos", Map.of("videoUrlOrId", input)));
+                McpSchema.CallToolRequest.builder("find_similar_videos").arguments(Map.of("videoUrlOrId", input)).build());
     }
 
     private static JsonNode body(McpSchema.CallToolResult result) {

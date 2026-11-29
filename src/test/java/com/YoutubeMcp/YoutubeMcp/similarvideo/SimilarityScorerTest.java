@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -20,11 +22,20 @@ class SimilarityScorerTest {
     private static final double EXACT = 1e-12;
     private static final Duration FIVE_MIN = Duration.ofMinutes(5);
 
-    private final SimilarityScorer scorer = new SimilarityScorer(ScoringWeights.DEFAULT);
+    private static final Instant NOW = Instant.parse("2026-06-01T00:00:00Z");
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
+    private final SimilarityScorer scorer = new SimilarityScorer(ScoringWeights.DEFAULT, CLOCK);
 
     private static VideoMetadata video(String id, String title, List<String> tags, String category, String channel,
             Duration duration) {
-        return new VideoMetadata(id, title, "", tags, category, channel, "Channel", Instant.EPOCH, duration, null);
+        return new VideoMetadata(id, title, "", tags, category, channel, "Channel", NOW, duration, null);
+    }
+
+    /** A video whose publish date is unknown, so the recency signal is left out. */
+    private static VideoMetadata undated(String id, String title, List<String> tags, String category, String channel,
+            Duration duration) {
+        return new VideoMetadata(id, title, "", tags, category, channel, "Channel", null, duration, null);
     }
 
     private static VideoMetadata source(String title, List<String> tags, String category, String channel, Duration duration) {
@@ -167,6 +178,57 @@ class SimilarityScorerTest {
     }
 
     @Nested
+    class RecencySignal {
+
+        @Test
+        void isOneForAVideoPublishedNow() {
+            assertThat(SimilarityScorer.recency(NOW, NOW)).isEqualTo(1.0);
+        }
+
+        @Test
+        void halvesEveryYearOfAge() {
+            assertThat(SimilarityScorer.recency(NOW.minus(Duration.ofDays(365)), NOW)).isCloseTo(0.5, within(EXACT));
+            assertThat(SimilarityScorer.recency(NOW.minus(Duration.ofDays(730)), NOW)).isCloseTo(0.25, within(EXACT));
+        }
+
+        @Test
+        void aFutureDateFromClockSkewCountsAsNow() {
+            assertThat(SimilarityScorer.recency(NOW.plusSeconds(60), NOW)).isEqualTo(1.0);
+        }
+
+        @Test
+        void isUnknownWhenThePublishDateIsMissing() {
+            assertThat(SimilarityScorer.recency(null, NOW)).isNull();
+            var s = scoreOne(source("x", List.of(), null, null, null),
+                    undated("aaaaaaaaaaa", "x", List.of(), null, null, null));
+            assertThat(s.signals().recency()).isNull();
+        }
+
+        @Test
+        void usesTheInjectedClock() {
+            var yearLater = new SimilarityScorer(ScoringWeights.DEFAULT,
+                    Clock.fixed(NOW.plus(Duration.ofDays(365)), ZoneOffset.UTC));
+
+            var s = yearLater.score(source("x", List.of(), null, null, null),
+                    List.of(video("aaaaaaaaaaa", "x", List.of(), null, null, null))).get(0);
+
+            assertThat(s.signals().recency()).isCloseTo(0.5, within(EXACT));
+        }
+
+        @Test
+        void aNewerVideoOutranksAnOlderOneWhenAllElseIsEqual() {
+            var src = source("alpha beta", List.of(), "26", "C1", FIVE_MIN);
+            var newer = video("aaaaaaaaaaa", "alpha gamma", List.of(), "26", "C1", FIVE_MIN);
+            var older = new VideoMetadata("bbbbbbbbbbb", "alpha gamma", "", List.of(), "26", "C1", "Channel",
+                    NOW.minus(Duration.ofDays(3650)), FIVE_MIN, null);
+
+            var s = scorer.score(src, List.of(newer, older));
+
+            assertThat(s.get(0).score()).isGreaterThan(s.get(1).score());
+        }
+    }
+
+    @Nested
     class CombinedScore {
 
         @Test
@@ -176,22 +238,22 @@ class SimilarityScorerTest {
 
             var s = scoreOne(src, cand);
 
-            double expected = 0.55 * s.signals().text() + 0.20 / 3.0 + 0.10 * 1 + 0.10 * 0 + 0.05 * 0.5;
+            double expected = 0.60 * s.signals().text() + 0.15 * 1 + 0.10 * 0 + 0.10 * 0.5 + 0.05 * 1;
             assertThat(s.score()).isCloseTo(expected, within(EXACT));
             assertThat(s.coverage()).isCloseTo(1.0, within(EXACT));
         }
 
         @Test
         void unknownSignalsAreLeftOutAndTheRestRenormalised() {
-            // tags unknown (candidate has none), duration unknown, category match, channel mismatch
+            // tags unknown (candidate has none), duration unknown, category match, channel mismatch, recency 1
             var src = source("alpha beta", List.of("x"), "26", "C1", FIVE_MIN);
             var cand = video("aaaaaaaaaaa", "alpha gamma", List.of(), "26", "C2", null);
 
             var s = scoreOne(src, cand);
 
-            double expected = (0.55 * s.signals().text() + 0.10 * 1 + 0.10 * 0) / (0.55 + 0.10 + 0.10);
+            double expected = (0.60 * s.signals().text() + 0.15 * 1 + 0.10 * 0 + 0.05 * 1) / (0.60 + 0.15 + 0.10 + 0.05);
             assertThat(s.score()).isCloseTo(expected, within(EXACT));
-            assertThat(s.coverage()).isCloseTo(0.75, within(EXACT));
+            assertThat(s.coverage()).isCloseTo(0.90, within(EXACT));
         }
 
         @Test
@@ -200,16 +262,16 @@ class SimilarityScorerTest {
                     video("aaaaaaaaaaa", "pasta carbonara", List.of(), null, "C1", null));
 
             assertThat(s.score()).isCloseTo(1.0, within(1e-9));
-            assertThat(s.coverage()).isCloseTo(0.65, within(EXACT));
+            assertThat(s.coverage()).isCloseTo(0.75, within(EXACT));
         }
 
         @Test
         void textOnlyScoreEqualsTheTextSignal() {
             var s = scoreOne(source("alpha beta", List.of(), null, null, null),
-                    video("aaaaaaaaaaa", "alpha gamma", List.of(), null, null, null));
+                    undated("aaaaaaaaaaa", "alpha gamma", List.of(), null, null, null));
 
             assertThat(s.score()).isCloseTo(s.signals().text(), within(EXACT));
-            assertThat(s.coverage()).isCloseTo(0.55, within(EXACT));
+            assertThat(s.coverage()).isCloseTo(0.60, within(EXACT));
         }
 
         @Test
@@ -227,10 +289,10 @@ class SimilarityScorerTest {
 
         @Test
         void withAllWeightOnUnknownSignalsTheScoreIsZeroNotNaN() {
-            var scorerWithoutText = new SimilarityScorer(new ScoringWeights(0.0, 0.25, 0.25, 0.25, 0.25));
+            var scorerWithoutText = new SimilarityScorer(new ScoringWeights(0.0, 0.2, 0.2, 0.2, 0.2, 0.2), CLOCK);
 
             var s = scorerWithoutText.score(source("x", List.of(), null, null, null),
-                    List.of(video("aaaaaaaaaaa", "x", List.of(), null, null, null))).get(0);
+                    List.of(undated("aaaaaaaaaaa", "x", List.of(), null, null, null))).get(0);
 
             assertThat(s.score()).isZero();
             assertThat(s.coverage()).isZero();
@@ -238,7 +300,7 @@ class SimilarityScorerTest {
 
         @Test
         void customWeightsChangeTheScore() {
-            var textOnly = new SimilarityScorer(new ScoringWeights(1.0, 0, 0, 0, 0));
+            var textOnly = new SimilarityScorer(new ScoringWeights(1.0, 0, 0, 0, 0, 0), CLOCK);
             var src = source("alpha beta", List.of("x"), "26", "C1", FIVE_MIN);
             var cand = video("aaaaaaaaaaa", "alpha gamma", List.of("x"), "26", "C1", FIVE_MIN);
 
@@ -311,6 +373,8 @@ class SimilarityScorerTest {
         @Test
         void weightsAreRequired() {
             assertThatThrownBy(() -> new SimilarityScorer(null)).isInstanceOf(NullPointerException.class);
+            assertThatThrownBy(() -> new SimilarityScorer(ScoringWeights.DEFAULT, null))
+                    .isInstanceOf(NullPointerException.class);
         }
     }
 
@@ -331,6 +395,6 @@ class SimilarityScorerTest {
                 SimilarityProperties.DEFAULT_MINIMUM_SCORE);
 
         assertThat(ranked).extracting(s -> s.video().id())
-                .containsExactly("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc");
+                .containsExactly("aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd");
     }
 }

@@ -10,6 +10,10 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 
+/**
+ * Spring wiring for similar-video discovery: binds the {@code youtube.*} settings and builds the
+ * scorer, the credentials, the quota tracker and the layered YouTube provider.
+ */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({YouTubeProperties.class, QuotaProperties.class, SimilarityProperties.class,
         CacheProperties.class})

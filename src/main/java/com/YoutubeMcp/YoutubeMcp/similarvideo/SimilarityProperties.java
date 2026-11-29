@@ -22,6 +22,7 @@ public record SimilarityProperties(
         @DecimalMin("0.0") @DecimalMax("1.0") Double categoryWeight,
         @DecimalMin("0.0") @DecimalMax("1.0") Double channelWeight,
         @DecimalMin("0.0") @DecimalMax("1.0") Double durationWeight,
+        @DecimalMin("0.0") @DecimalMax("1.0") Double recencyWeight,
         @DecimalMin("0.0") @DecimalMax("1.0") Double minimumScore) {
 
     static final double DEFAULT_MINIMUM_SCORE = 0.05;
@@ -33,16 +34,17 @@ public record SimilarityProperties(
         categoryWeight = categoryWeight == null ? defaults.category() : categoryWeight;
         channelWeight = channelWeight == null ? defaults.channel() : channelWeight;
         durationWeight = durationWeight == null ? defaults.duration() : durationWeight;
+        recencyWeight = recencyWeight == null ? defaults.recency() : recencyWeight;
         minimumScore = minimumScore == null ? DEFAULT_MINIMUM_SCORE : minimumScore;
     }
 
     @AssertTrue(message = "youtube.similarity weights must sum to 1.0")
     public boolean isWeightSumValid() {
-        double sum = textWeight + tagsWeight + categoryWeight + channelWeight + durationWeight;
+        double sum = textWeight + tagsWeight + categoryWeight + channelWeight + durationWeight + recencyWeight;
         return Math.abs(sum - 1.0) <= ScoringWeights.SUM_TOLERANCE;
     }
 
     public ScoringWeights toWeights() {
-        return new ScoringWeights(textWeight, tagsWeight, categoryWeight, channelWeight, durationWeight);
+        return new ScoringWeights(textWeight, tagsWeight, categoryWeight, channelWeight, durationWeight, recencyWeight);
     }
 }

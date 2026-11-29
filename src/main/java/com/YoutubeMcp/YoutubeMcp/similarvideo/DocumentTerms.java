@@ -21,6 +21,16 @@ public final class DocumentTerms {
 
     /** Weighted word counts for one video. A video with no usable words gives an empty map. */
     public static Map<String, Double> weightedTerms(VideoMetadata video) {
+        Map<String, Double> terms = titleAndTagTerms(video);
+        add(terms, video.description(), DESCRIPTION_BOOST);
+        return terms;
+    }
+
+    /**
+     * Weighted word counts of the title and tags only, in order of first appearance (title words
+     * first). Used to build the candidate search query, where the long description would add noise.
+     */
+    public static Map<String, Double> titleAndTagTerms(VideoMetadata video) {
         Objects.requireNonNull(video, "video");
         Map<String, Double> terms = new LinkedHashMap<>();
         add(terms, video.title(), TITLE_BOOST);
@@ -30,7 +40,6 @@ public final class DocumentTerms {
                 add(terms, tag, TAG_BOOST);
             }
         }
-        add(terms, video.description(), DESCRIPTION_BOOST);
         return terms;
     }
 

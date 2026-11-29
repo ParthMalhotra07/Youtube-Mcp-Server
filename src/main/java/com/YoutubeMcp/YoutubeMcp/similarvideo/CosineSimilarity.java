@@ -24,7 +24,7 @@ public final class CosineSimilarity {
         double dot = 0.0;
         for (Map.Entry<String, Double> entry : smaller.entrySet()) {
             Double other = larger.get(entry.getKey());
-            if (other != null) { // only words both videos contain add to the dot product
+            if (other != null) {
                 dot += entry.getValue() * other;
             }
         }
@@ -33,7 +33,6 @@ public final class CosineSimilarity {
         if (denominator == 0.0 || !Double.isFinite(denominator) || !Double.isFinite(dot)) {
             return 0.0;
         }
-        // Rounding can push a perfect match a hair above 1, so keep the result in [0, 1].
         return Math.max(0.0, Math.min(1.0, dot / denominator));
     }
 

@@ -27,17 +27,42 @@ class CandidateQueryBuilderTest {
     }
 
     @Test
-    void takesAtMostFourTitleTerms() {
-        String query = CandidateQueryBuilder.build(source("one1 two2 three3 four4 five5 six6", List.of()));
+    void takesAtMostEightTerms() {
+        String query = CandidateQueryBuilder.build(
+                source("one1 two2 three3 four4 five5 six6 seven7 eight8 nine9 ten10", List.of()));
 
-        assertThat(query).isEqualTo("one1 two2 three3 four4");
+        assertThat(query).isEqualTo("one1 two2 three3 four4 five5 six6 seven7 eight8");
     }
 
     @Test
-    void takesAtMostFiveTags() {
-        String query = CandidateQueryBuilder.build(source("", List.of("t1", "t2", "t3", "t4", "t5", "t6", "t7")));
+    void takesAtMostEightTagTermsWhenThereIsNoTitle() {
+        String query = CandidateQueryBuilder.build(
+                source("", List.of("t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9")));
 
-        assertThat(query).isEqualTo("t1 t2 t3 t4 t5");
+        assertThat(query).isEqualTo("t1 t2 t3 t4 t5 t6 t7 t8");
+    }
+
+    @Test
+    void ranksTermsByTfIdfWeight() {
+        String query = CandidateQueryBuilder.build(source("Easy Dinner Carbonara", List.of("carbonara", "pasta")));
+
+        assertThat(query).isEqualTo("carbonara easy dinner pasta");
+    }
+
+    @Test
+    void titleWordsOutrankTagWordsWhenTheLimitIsReached() {
+        String query = CandidateQueryBuilder.build(source("aa1 bb2 cc3 dd4 ee5 ff6 gg7",
+                List.of("t1", "t2", "t3")));
+
+        assertThat(query).isEqualTo("aa1 bb2 cc3 dd4 ee5 ff6 gg7 t1");
+    }
+
+    @Test
+    void theDescriptionIsNotSearched() {
+        var video = new VideoMetadata("abcdEFGhi12", "Pasta", "subscribe giveaway sponsor", List.of(), null, null,
+                null, Instant.EPOCH, null, null);
+
+        assertThat(CandidateQueryBuilder.build(video)).isEqualTo("pasta");
     }
 
     @Test
@@ -81,8 +106,8 @@ class CandidateQueryBuilderTest {
 
     @Test
     void keepsPersianTitleWordsWholeAcrossAZeroWidthNonJoiner() {
-        // Regression (Day 8): the query builder had its own word splitter that cut words at U+200C,
-        // the same defect the tokenizer had on Day 4. It now uses the shared tokenizer.
+        // Regression: the query builder once had its own word splitter that cut words at U+200C,
+        // the same defect the tokenizer had earlier. It now uses the shared tokenizer.
         String word = "می‌خواهم";
 
         assertThat(CandidateQueryBuilder.build(source(word, List.of()))).isEqualTo(word);
@@ -127,7 +152,7 @@ class CandidateQueryBuilderTest {
     }
 
     @Test
-    void multiWordTagsAreKeptWhole() {
+    void multiWordTagsContributeEachWord() {
         String query = CandidateQueryBuilder.build(source("", List.of("Italian Food")));
 
         assertThat(query).isEqualTo("italian food");

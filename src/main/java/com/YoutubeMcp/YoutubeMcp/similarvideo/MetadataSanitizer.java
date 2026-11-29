@@ -111,7 +111,7 @@ public final class MetadataSanitizer {
         if (cp == 0x200C || cp == 0x200D) {
             return false;
         }
-        if (cp >= 0xE0100 && cp <= 0xE01EF) { // variation selectors supplement, used to hide data
+        if (cp >= 0xE0100 && cp <= 0xE01EF) {
             return true;
         }
         return switch (Character.getType(cp)) {

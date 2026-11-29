@@ -146,7 +146,7 @@ public class SimilarVideoService implements DisposableBean {
             for (int i = 0; i < ranked.size(); i++) {
                 items.add(toItem(i + 1, ranked.get(i)));
             }
-            return new SimilarVideoResult(toSource(source), items, METHOD, DISCLAIMER,
+            return new SimilarVideoResult(SimilarVideoResult.STATUS_SUCCESS, toSource(source), items, METHOD, DISCLAIMER,
                     SimilarVideoResult.UNTRUSTED_FIELDS, SimilarVideoResult.UNTRUSTED_CONTENT_NOTICE, candidates.notices());
         }
     }
