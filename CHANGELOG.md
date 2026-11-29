@@ -9,3 +9,7 @@
 - Added duration- and language-constrained playlist previews, browser approval tied to the exact revision, and recovery after partial YouTube writes.
 - Added the playlist proposal resource, the video-to-playlist and local-check skills, and a Second Brain starter vault.
 - Added repository CI for build, tests, lint, secret scanning, and vault and skill validation. A separate weekly live smoke workflow reads public YouTube metadata within a one-unit budget.
+- Added Similar Channels discovery from channel IDs, handles and canonical URLs.
+- Added read-only MCP capabilities and quota resources and one local quota ledger for discovery and OAuth workflows.
+- Reserved quota for bounded discovery retries, kept bearer authentication on asynchronous MCP responses, and tested the full approval workflow with fixtures.
+- Integrated the latest discovery scoring and the team's Second Brain notes. Added the system design, traceability index, and submission walkthrough.

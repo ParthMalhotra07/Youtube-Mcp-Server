@@ -32,3 +32,8 @@ Open `brain/` as an Obsidian vault and start here. Use the same folders in a Mar
 - Research: [[resources/youtube-videos-list|videos.list]] · [[resources/youtube-search-list|search.list]] · [[resources/youtube-quota-costs|Quota costs]] · [[resources/youtube-api-error-reasons|Error reasons]] · [[resources/youtube-api-key-handling|API key handling]] · [[resources/tf-idf-and-cosine-similarity|TF-IDF and cosine]] · [[resources/mcp-tools-in-spring-boot|MCP tools in Spring Boot]] · [[resources/mcp-endpoint-security|Endpoint security]] · [[resources/similar-video-output-for-playlists|Output for the playlist skill]] · [[resources/caching-and-retry-for-youtube-calls|Caching and retry]] · [[resources/untrusted-video-metadata|Untrusted metadata]]
 - AI sessions: [[projects/similar-video-discovery/ai-session-build|Building the feature]] · [[projects/similar-video-discovery/ai-session-integration|Integrating with the team]] · [[projects/similar-video-discovery/ai-session-spec-gaps|Closing the spec gaps]]
 - Practice: [[areas/similar-video-quality-and-security|Quality and security practice]]
+
+## Submission
+
+- [[projects/submission-stage-review|Integrated stage review]] links the requirements, design, testing and live review evidence.
+- [[projects/ai-session-submission-integration|Integration AI session]] records the branch conflicts, fixes and evaluation work.

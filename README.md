@@ -1,26 +1,28 @@
-# YouTube MCP Server
+# YouTube Video Intelligence MCP Server
 
-An MCP server that helps people explore YouTube through the official YouTube Data API.
+Discover similar videos and channels, get account-based recommendations, analyse YouTube engagement, and build private playlists after approving a preview. The Java 21 and Spring Boot server uses the official YouTube Data API v3 over a local Streamable HTTP MCP connection.
 
-## Similar video discovery (feature 4.1)
+| Operation | MCP entry point | Guide |
+| --- | --- | --- |
+| Similar videos | `find_similar_videos` | [Input, ranking and errors](docs/similar-video-discovery.md) |
+| Similar channels | `find_similar_channels` | [Supported channel IDs, handles and username URLs](docs/similar-channels-and-resources.md) |
+| Personalised recommendations | `personalised_video_recommendations` | [Google consent, source coverage and examples](docs/personalised-recommendations.md) |
+| Engagement analysis | `analyze_youtube_engagement` | [Channels, categories, duration and date comparisons](docs/engagement-and-playlists.md) |
+| Playlist curation | `propose_youtube_playlist`, `create_confirmed_youtube_playlist` | [Constraints, browser approval and recovery](docs/engagement-and-playlists.md) |
+| Read-only resources | `youtube://capabilities`, `youtube://quota`, `youtube://playlist-proposals/{proposalId}` | [Access rules and local quota estimate](docs/similar-channels-and-resources.md) |
 
-The `find_similar_videos` tool takes a YouTube URL or video ID and returns a ranked list of videos that are similar by their public metadata (title, tags, description, category, channel and length). It is metadata-based similarity, not YouTube's own related videos, which the API does not offer.
+## Run locally
 
-Run it locally:
+Run `bash scripts/local-check.sh` on macOS/Linux or `powershell -ExecutionPolicy Bypass -File .\scripts\local-check.ps1` on Windows to build, test, start the server, and fetch its health status with a synthetic API key. Use Java 21.
 
-1. Create a YouTube Data API v3 key in Google Cloud and restrict it to that API.
-2. Set it in your environment, never in a file that is committed: `YOUTUBE_API_KEY=...` (see `.env.example`).
-3. Start the server: `./mvnw spring-boot:run`.
-4. Run the tests, which need no real key: `YOUTUBE_API_KEY=test ./mvnw verify`.
+For live public discovery, enable YouTube Data API v3 in the team's Google Cloud project, restrict its API key to that API, and set `YOUTUBE_API_KEY` privately in your environment. Start with `bash ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.address=127.0.0.1` and connect a Streamable HTTP MCP client to `http://localhost:8080/mcp`.
 
-Each call uses about 102 units of the daily YouTube quota; repeated calls are cached. Details: [tool contract, errors, quota and settings](docs/similar-video-discovery.md), [similar channels, MCP resources, and unified quota](docs/similar-channels-and-resources.md), [traceability](docs/traceability/similar-video-discovery.md), [test evidence](docs/testing/similar-video-discovery.md).
+For the full product demo, use the [Google OAuth setup](docs/personalised-recommendations.md#local-oauth-setup) and [playlist scope and confirmation instructions](docs/engagement-and-playlists.md). Start the `youtube` profile with the same API key and port used by the client and OAuth redirect. Use the MCP bearer token in the client and keep the Google-connected browser available for approval. [Demo steps and submission evidence](docs/submission.md) cover all five product requirements and the skills.
 
-## Full execution (all features, after the feature branches are merged)
+## Project materials
 
-All tools are served together at `http://127.0.0.1:8081/mcp` (Streamable HTTP), protected by a per-run bearer token.
-
-1. Set `YOUTUBE_API_KEY` in your environment first: the similar-video tool needs it and the server does not start without it. The team's launcher does not set it.
-2. Create a Google OAuth web client for the account-based features (recommendations, engagement, playlists).
-3. Run `scripts/start-youtube.ps1` (Windows). It asks for the OAuth client ID and secret, prints the MCP bearer token, and starts the server with the `youtube` profile on port 8081.
-4. Add the server to your MCP client with that bearer token, then sign in with Google in the browser when an account-based tool asks for it. `find_similar_videos` works without signing in.
-5. Check everything locally with `bash scripts/local-check.sh` (build, tests, server start, health check). The end-to-end test `AllFeaturesSystemTest` calls every feature through MCP with fixtures, no network.
+- [Current requirements and system design](docs/design/system.md)
+- [Requirements and test traceability](docs/traceability/README.md)
+- [CI and local verification](docs/ci-and-testing.md)
+- [Second Brain](brain/index.md) and [agent skills](skills/)
+- [Reference PDFs](docs/reference/README.md) and [changelog](CHANGELOG.md)

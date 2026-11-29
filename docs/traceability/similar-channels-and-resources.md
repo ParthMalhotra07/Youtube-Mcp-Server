@@ -1,5 +1,7 @@
 # Traceability for Similar Channels, MCP Resources, and Unified Quota
 
+Tracking issue: [#13](https://github.com/ParthMalhotra07/Youtube-Mcp-Server/issues/13). Original implementation: [#12](https://github.com/ParthMalhotra07/Youtube-Mcp-Server/pull/12). See the [integrated walkthrough](../submission.md) for read-only resource and channel demonstrations.
+
 Covers assignment **FR-2**, **TQ-6**, and SRS **FR-01**, **FR-02**, **FR-03**, **NFR-02**, **NFR-03**, **NFR-06**, **NFR-07**, **BR-01**, **BR-03**.
 
 | Requirement | Code | Test evidence | Documentation & Brain note |

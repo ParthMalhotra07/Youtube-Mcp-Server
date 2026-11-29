@@ -70,7 +70,7 @@ The tool never throws. Messages are fixed text and never contain the input, a UR
 | `search.list` for candidates | 100 | every request not served from the cache |
 | `videos.list` for up to 50 candidates | 1 | every request not served from the cache |
 
-A request costs about **102 units** of the default 10,000-unit daily quota, which the team shares. The whole request is checked against the server's daily budget before any call (NFR-P04), and every call, including each retry, is charged before it is sent. Answers are cached for 6 hours (at most 24), and an unavailable video is remembered for 30 minutes, so repeating a request costs nothing. The unit costs are taken from YouTube's quota documentation and have not yet been confirmed by a live call.
+A typical uncached request charges 102 units in the shared local quota estimate. The server reserves up to 306 units up front for three attempts per API call, charges actual attempts, and releases unused units. A cache hit makes no API call. The normal cache lifetime is 6 hours (at most 24), and unavailable videos are remembered for 30 minutes. See [how the local estimate relates to Google Cloud quota](similar-channels-and-resources.md#3-unified-quota-accounting--srs-nfr-03--assignment-tq-6).
 
 ## How similarity is computed
 
