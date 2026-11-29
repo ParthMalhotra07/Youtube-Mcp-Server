@@ -136,9 +136,11 @@ public class SimilarVideoService implements DisposableBean {
 
         // Reserve the workflow upper bound upfront before any API call (NFR-03, TQ-6);
         // provider calls draw from this hold without double-counting, and cache hits release unused hold.
-        try (var scope = quota.beginWorkflow(QuotaEstimator.estimateSimilarVideoRequest(CandidateService.MAX_CANDIDATES))) {
+        int candidateLimit = candidateService.candidateLimit();
+        int singleAttemptCost = QuotaEstimator.estimateSimilarVideoRequest(candidateLimit);
+        try (var scope = quota.beginWorkflow(singleAttemptCost * (1 + RetryingYouTubeProvider.MAX_RETRIES))) {
             VideoMetadata source = provider.getVideo(videoId);
-            CandidateResult candidates = candidateService.findCandidates(source, CandidateService.MAX_CANDIDATES);
+            CandidateResult candidates = candidateService.findCandidates(source, candidateLimit);
             List<ScoredVideo> ranked = Ranker.rank(scorer.score(source, candidates.candidates()), maxResults,
                     properties.minimumScore());
 

@@ -1,11 +1,12 @@
 package com.YoutubeMcp.YoutubeMcp.similarvideo;
 
-import java.util.ArrayList;
+import com.YoutubeMcp.YoutubeMcp.WorkflowLimits;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -21,10 +22,21 @@ public class CandidateService {
 
     private final YouTubeProvider provider;
     private final QuotaTracker quota;
+    private final WorkflowLimits limits;
 
     public CandidateService(YouTubeProvider provider, QuotaTracker quota) {
+        this(provider, quota, WorkflowLimits.DEFAULT);
+    }
+
+    @Autowired
+    public CandidateService(YouTubeProvider provider, QuotaTracker quota, WorkflowLimits limits) {
         this.provider = provider;
         this.quota = quota;
+        this.limits = limits;
+    }
+
+    int candidateLimit() {
+        return limits.maxCandidates();
     }
 
     /**
@@ -32,7 +44,7 @@ public class CandidateService {
      * @throws QuotaBudgetExceededException before any API call, if the budget cannot cover the work
      */
     public CandidateResult findCandidates(VideoMetadata source, int maxCandidates) {
-        int limit = Math.max(1, Math.min(maxCandidates, MAX_CANDIDATES));
+        int limit = Math.max(1, Math.min(maxCandidates, candidateLimit()));
         quota.ensureAvailable(QuotaEstimator.estimateCandidateDiscovery(limit));
 
         Set<String> ids = new LinkedHashSet<>(provider.searchVideoIds(CandidateQueryBuilder.build(source), limit));
@@ -42,7 +54,7 @@ public class CandidateService {
         }
 
         Map<String, VideoMetadata> candidates = new LinkedHashMap<>();
-        List<String> idList = new ArrayList<>(ids);
+        List<String> idList = ids.stream().limit(limit).toList();
         for (int from = 0; from < idList.size(); from += YouTubeProvider.MAX_BATCH_SIZE) {
             int to = Math.min(from + YouTubeProvider.MAX_BATCH_SIZE, idList.size());
             for (VideoMetadata video : provider.getVideos(idList.subList(from, to))) {
@@ -52,7 +64,7 @@ public class CandidateService {
             }
         }
 
-        int unavailable = ids.size() - candidates.size();
+        int unavailable = idList.size() - candidates.size();
         List<String> notices = unavailable > 0
                 ? List.of(unavailable + " candidate video(s) were unavailable and skipped.")
                 : List.of();

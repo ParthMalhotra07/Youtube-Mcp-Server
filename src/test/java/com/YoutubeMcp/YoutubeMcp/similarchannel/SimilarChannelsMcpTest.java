@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.ExpectedCount.never;
 import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.ExpectedCount.times;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -240,9 +241,26 @@ class SimilarChannelsMcpTest {
         assertThat(body(apiQuota).get("error").get("code").asString()).isEqualTo("QUOTA_EXCEEDED");
         youtube.verify();
 
-        quota.charge(quota.remaining() - 50); // 50 left, workflow needs 102
+        quota.charge(quota.remaining() - 305); // 306 covers the full workflow with retries
         McpSchema.CallToolResult localBudget = tool.findSimilarChannels("UCaaaaaaaaaaaaaaaaaaaaaa", 10);
         assertThat(body(localBudget).get("error").get("code").asString()).isEqualTo("QUOTA_BUDGET_EXCEEDED");
+        youtube.verify();
+    }
+
+    @Test
+    void resolvesLegacyUsernameThroughTheOfficialFilterAndCachesTheResult() {
+        youtube.expect(once(), requestTo(Matchers.startsWith(CHANNELS_URL)))
+                .andExpect(queryParam("forUsername", "OldChannel"))
+                .andRespond(ok(fixture("channel/channel_seed.json")));
+        youtube.expect(once(), requestTo(Matchers.startsWith(SEARCH_URL)))
+                .andRespond(ok(fixture("channel/channel_empty.json")));
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            var response = tool.findSimilarChannels("https://www.youtube.com/user/OldChannel", 10);
+            assertThat(response.isError()).isFalse();
+            assertThat(body(response).get("seedChannelId").asString()).isEqualTo(SEED_ID);
+        }
+        assertThat(quota.remaining()).isEqualTo(BUDGET - 101);
         youtube.verify();
     }
 

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * Caches recent YouTube channel responses in memory so repeated requests cost zero quota (NFR-02).
@@ -24,7 +25,7 @@ public final class CachingChannelProvider implements ChannelProvider {
 
     private final ChannelProvider delegate;
     private final Cache<String, ChannelMetadata> channelsById;
-    private final Cache<String, ChannelMetadata> channelsByHandle;
+    private final Cache<String, ChannelMetadata> channelsByAlias;
     private final Cache<SearchKey, List<String>> searches;
     private final Cache<String, Boolean> unavailable;
 
@@ -39,7 +40,7 @@ public final class CachingChannelProvider implements ChannelProvider {
         this.delegate = delegate;
         this.channelsById = Caffeine.newBuilder().expireAfterWrite(properties.ttl())
                 .maximumSize(MAX_CHANNELS).ticker(ticker).build();
-        this.channelsByHandle = Caffeine.newBuilder().expireAfterWrite(properties.ttl())
+        this.channelsByAlias = Caffeine.newBuilder().expireAfterWrite(properties.ttl())
                 .maximumSize(MAX_CHANNELS).ticker(ticker).build();
         this.searches = Caffeine.newBuilder().expireAfterWrite(properties.ttl())
                 .maximumSize(MAX_SEARCHES).ticker(ticker).build();
@@ -62,18 +63,26 @@ public final class CachingChannelProvider implements ChannelProvider {
 
     @Override
     public ChannelMetadata getChannelByHandle(String handle) {
-        String key = normalizeHandle(handle);
-        if (unavailable.getIfPresent("handle:" + key) != null) {
+        return getChannelByAlias("handle:" + normalizeHandle(handle), () -> delegate.getChannelByHandle(handle));
+    }
+
+    @Override
+    public ChannelMetadata getChannelByUsername(String username) {
+        return getChannelByAlias("username:" + username, () -> delegate.getChannelByUsername(username));
+    }
+
+    private ChannelMetadata getChannelByAlias(String key, Supplier<ChannelMetadata> resolve) {
+        if (unavailable.getIfPresent(key) != null) {
             throw new ChannelUnavailableException();
         }
         try {
-            ChannelMetadata found = channelsByHandle.get(key, k -> delegate.getChannelByHandle(handle));
+            ChannelMetadata found = channelsByAlias.get(key, ignored -> resolve.get());
             if (found != null && found.id() != null) {
                 channelsById.put(found.id(), found);
             }
             return found;
         } catch (ChannelUnavailableException e) {
-            unavailable.put("handle:" + key, Boolean.TRUE);
+            unavailable.put(key, Boolean.TRUE);
             throw e;
         }
     }

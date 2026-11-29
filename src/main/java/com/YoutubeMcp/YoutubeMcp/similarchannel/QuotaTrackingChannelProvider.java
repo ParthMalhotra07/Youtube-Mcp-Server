@@ -32,6 +32,12 @@ public final class QuotaTrackingChannelProvider implements ChannelProvider {
     }
 
     @Override
+    public ChannelMetadata getChannelByUsername(String username) {
+        quota.charge(ChannelQuotaEstimator.CHANNELS_LIST_COST);
+        return delegate.getChannelByUsername(username);
+    }
+
+    @Override
     public List<String> searchChannelIds(String query, int maxResults) {
         quota.charge(ChannelQuotaEstimator.SEARCH_LIST_COST);
         return delegate.searchChannelIds(query, maxResults);

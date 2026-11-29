@@ -1,5 +1,6 @@
 package com.YoutubeMcp.YoutubeMcp.recommendation;
 
+import com.YoutubeMcp.YoutubeMcp.WorkflowLimits;
 import com.YoutubeMcp.YoutubeMcp.engagement.EngagementAnalyzer;
 import com.YoutubeMcp.YoutubeMcp.engagement.EngagementReport;
 import com.YoutubeMcp.YoutubeMcp.engagement.EngagementTrends.Period;
@@ -21,12 +22,25 @@ public final class YoutubeAccountReader implements RecommendationProvider {
     private final YoutubeApi api;
     private final YoutubeTokenSource tokens;
     private final DailyQuotaBudget budget;
+    private final WorkflowLimits limits;
     private final RecommendationCandidateCache candidateCache = new RecommendationCandidateCache();
 
     public YoutubeAccountReader(YoutubeApi api, YoutubeTokenSource tokens, DailyQuotaBudget budget) {
+        this(api, tokens, budget, WorkflowLimits.DEFAULT);
+    }
+
+    public YoutubeAccountReader(YoutubeApi api, YoutubeTokenSource tokens, DailyQuotaBudget budget,
+                                WorkflowLimits limits) {
         this.api = api;
         this.tokens = tokens;
         this.budget = budget;
+        this.limits = limits;
+    }
+
+    private RecommendationRequest bounded(RecommendationRequest request) {
+        int candidates = Math.min(request.candidateLimit(), limits.maxCandidates());
+        return new RecommendationRequest(Math.min(request.maxResults(), candidates), candidates,
+                Math.min(request.maxPagesPerEndpoint(), limits.maxPages()));
     }
 
     /** Clear cached public candidates when the connected account disconnects. */
@@ -35,7 +49,8 @@ public final class YoutubeAccountReader implements RecommendationProvider {
     }
 
     /** Reserve all source reads together before the first API call (max 9 units by default). */
-    public AccountSources readAll(RecommendationRequest request) {
+    public AccountSources readAll(RecommendationRequest requestedLimits) {
+        var request = bounded(requestedLimits);
         return execute(4 * request.maxPagesPerEndpoint() + 1, session -> new AccountSources(
                 session.likes(request), session.channels(request), session.playlists(request)));
     }
@@ -44,7 +59,7 @@ public final class YoutubeAccountReader implements RecommendationProvider {
         if (!earlier.endInclusive().isBefore(later.startInclusive())) {
             throw new IllegalArgumentException("The comparison periods must be in order and cannot overlap");
         }
-        var request = RecommendationRequest.defaults();
+        var request = bounded(RecommendationRequest.defaults());
         return execute(4 * request.maxPagesPerEndpoint() + 2, session -> {
             var likes = session.likes(request);
             var playlists = session.playlistData(request, true);
@@ -77,7 +92,7 @@ public final class YoutubeAccountReader implements RecommendationProvider {
                                                    DailyQuotaBudget.WorkflowReservation reservation) {
         var session = new ReadSession(token, reservation);
         return candidateIds.isEmpty()
-                ? session.searchCandidates(topic, RecommendationRequest.defaults())
+                ? session.searchCandidates(topic, bounded(RecommendationRequest.defaults()))
                 : session.loadCandidates(candidateIds, false);
     }
 
@@ -101,8 +116,9 @@ public final class YoutubeAccountReader implements RecommendationProvider {
         return recommend(request, topic, Set.of());
     }
 
-    public RecommendationResponse recommend(RecommendationRequest request, String topic,
+    public RecommendationResponse recommend(RecommendationRequest requestedLimits, String topic,
                                             Set<String> excludedVideoIds) {
+        var request = bounded(requestedLimits);
         var exclusions = excludedVideoIds == null ? Set.<String>of() : Set.copyOf(excludedVideoIds);
         String requestedTopic = topic == null || topic.isBlank() ? null : topic.trim();
         if (requestedTopic != null && InterestText.tokens(requestedTopic).isEmpty()) {
@@ -141,17 +157,20 @@ public final class YoutubeAccountReader implements RecommendationProvider {
     }
 
     @Override
-    public SourceData<VideoMetadata> likedVideos(RecommendationRequest request) {
+    public SourceData<VideoMetadata> likedVideos(RecommendationRequest requestedLimits) {
+        var request = bounded(requestedLimits);
         return execute(request.maxPagesPerEndpoint(), session -> session.likes(request));
     }
 
     @Override
-    public SourceData<ChannelMetadata> subscriptions(RecommendationRequest request) {
+    public SourceData<ChannelMetadata> subscriptions(RecommendationRequest requestedLimits) {
+        var request = bounded(requestedLimits);
         return execute(request.maxPagesPerEndpoint(), session -> session.channels(request));
     }
 
     @Override
-    public SourceData<VideoMetadata> playlistVideos(RecommendationRequest request) {
+    public SourceData<VideoMetadata> playlistVideos(RecommendationRequest requestedLimits) {
+        var request = bounded(requestedLimits);
         return execute(2 * request.maxPagesPerEndpoint() + 1, session -> session.playlists(request));
     }
 
@@ -301,10 +320,11 @@ public final class YoutubeAccountReader implements RecommendationProvider {
             var query = topic != null ? topic : profile.terms().entrySet().stream()
                     .sorted(Map.Entry.<String, Double>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
                     .limit(3).map(Map.Entry::getKey).collect(java.util.stream.Collectors.joining(" "));
-            var cached = candidateCache.find(query);
+            String cacheKey = request.candidateLimit() + ":" + request.maxPagesPerEndpoint() + ":" + query;
+            var cached = candidateCache.find(cacheKey);
             if (cached.isPresent()) return cached.get();
             var candidates = searchCandidates(query, request);
-            candidateCache.put(query, candidates);
+            candidateCache.put(cacheKey, candidates);
             return candidates;
         }
 

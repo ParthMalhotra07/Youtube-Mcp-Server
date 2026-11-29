@@ -10,7 +10,7 @@ public enum ChannelErrorCode {
     INVALID_CHANNEL_ID("A YouTube channel ID must start with 'UC' and be 24 characters long "
             + "(or provide a @handle or canonical channel URL)."),
     INVALID_HANDLE("A YouTube handle must start with '@' and be 2 to 64 characters long "
-            + "(letters, digits, '.', '_' or '-')."),
+            + "(letters, digits, combining marks, '.', '_', '·' or '-')."),
 
     CHANNEL_UNAVAILABLE("The channel is not found or unavailable."),
     QUOTA_EXCEEDED("The YouTube API daily quota is used up. Try again after it resets."),

@@ -40,7 +40,7 @@ public class YouTubeChannelApiProvider implements ChannelProvider {
     private static final Set<String> NOT_ENABLED_REASONS = Set.of("accessNotConfigured", "SERVICE_DISABLED");
     private static final Set<String> AUTH_REASONS = Set.of("authError", "unauthorized", "ACCESS_TOKEN_EXPIRED",
             "CREDENTIALS_MISSING");
-    private static final Set<String> ENCODED_PARAMS = Set.of("forHandle", "id", "q");
+    private static final Set<String> ENCODED_PARAMS = Set.of("forHandle", "forUsername", "id", "q");
 
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -52,20 +52,22 @@ public class YouTubeChannelApiProvider implements ChannelProvider {
 
     @Override
     public ChannelMetadata getChannelById(String channelId) {
-        Map<String, String> params = channelParams();
-        params.put("id", channelId);
-        JsonNode items = items(get("/channels", params));
-        if (items.isEmpty()) {
-            throw new ChannelUnavailableException();
-        }
-        return parseSingle(items.get(0));
+        return resolveChannel("id", channelId);
     }
 
     @Override
     public ChannelMetadata getChannelByHandle(String handle) {
-        String normalized = handle.startsWith("@") ? handle : "@" + handle;
+        return resolveChannel("forHandle", handle.startsWith("@") ? handle : "@" + handle);
+    }
+
+    @Override
+    public ChannelMetadata getChannelByUsername(String username) {
+        return resolveChannel("forUsername", username);
+    }
+
+    private ChannelMetadata resolveChannel(String filter, String value) {
         Map<String, String> params = channelParams();
-        params.put("forHandle", normalized);
+        params.put(filter, value);
         JsonNode items = items(get("/channels", params));
         if (items.isEmpty()) {
             throw new ChannelUnavailableException();

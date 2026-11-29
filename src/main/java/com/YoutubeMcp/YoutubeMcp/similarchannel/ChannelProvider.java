@@ -24,6 +24,9 @@ public interface ChannelProvider {
      */
     ChannelMetadata getChannelByHandle(String handle);
 
+    /** Resolves a legacy username through channels.list with forUsername. */
+    ChannelMetadata getChannelByUsername(String username);
+
     /**
      * Searches for channels matching the query and returns their IDs
      * (cost: 100 quota units via search.list?type=channel).

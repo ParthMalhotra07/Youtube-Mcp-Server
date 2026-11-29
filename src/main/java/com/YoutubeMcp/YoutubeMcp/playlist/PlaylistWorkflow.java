@@ -1,5 +1,6 @@
 package com.YoutubeMcp.YoutubeMcp.playlist;
 
+import com.YoutubeMcp.YoutubeMcp.WorkflowLimits;
 import com.YoutubeMcp.YoutubeMcp.playlist.PlaylistPlanner.Candidate;
 import com.YoutubeMcp.YoutubeMcp.playlist.PlaylistPlanner.Preview;
 import com.YoutubeMcp.YoutubeMcp.playlist.PlaylistPlanner.Request;
@@ -13,11 +14,13 @@ import com.YoutubeMcp.YoutubeMcp.recommendation.RecommendationException;
 import com.YoutubeMcp.YoutubeMcp.recommendation.RecommendationException.Code;
 import com.YoutubeMcp.YoutubeMcp.recommendation.YoutubeAccountReader;
 import com.YoutubeMcp.YoutubeMcp.recommendation.YoutubeApi;
+import com.YoutubeMcp.YoutubeMcp.similarvideo.QuotaEstimator;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
@@ -26,22 +29,28 @@ import tools.jackson.databind.JsonNode;
 @Profile("youtube")
 public class PlaylistWorkflow {
     private static final int WRITE_COST = 50;
-    private static final int MAX_PAGES = 2;
-    private static final int MAX_CANDIDATES = 50;
 
     private final YoutubeApi api;
     private final GoogleYoutubeTokenSource tokens;
     private final DailyQuotaBudget quota;
     private final YoutubeAccountReader reader;
     private final PlaylistProposals proposals;
+    private final WorkflowLimits limits;
 
     public PlaylistWorkflow(YoutubeApi api, GoogleYoutubeTokenSource tokens, DailyQuotaBudget quota,
                             YoutubeAccountReader reader, PlaylistProposals proposals) {
+        this(api, tokens, quota, reader, proposals, WorkflowLimits.DEFAULT);
+    }
+
+    @Autowired
+    public PlaylistWorkflow(YoutubeApi api, GoogleYoutubeTokenSource tokens, DailyQuotaBudget quota,
+                            YoutubeAccountReader reader, PlaylistProposals proposals, WorkflowLimits limits) {
         this.api = api;
         this.tokens = tokens;
         this.quota = quota;
         this.reader = reader;
         this.proposals = proposals;
+        this.limits = limits;
     }
 
     public Proposal preview(String title, String topic, long targetSeconds, long maxVideoSeconds, String preferredLanguage,
@@ -58,7 +67,8 @@ public class PlaylistWorkflow {
         Owner previousOwner = replaces == null ? null : proposals.ownerForPrincipal(principal, replaces.proposalId());
         String token = tokens.accessFor(principal, false);
         // Keep the shared ledger's conservative 100-unit estimate for each search page.
-        try (var reservation = quota.reserveWorkflow(ids.isEmpty() ? 202 : 2)) {
+        int searchCost = ids.isEmpty() ? limits.maxPages() * QuotaEstimator.SEARCH_LIST_COST : 0;
+        try (var reservation = quota.reserveWorkflow(2 + searchCost)) {
             var owner = new Owner(principal, channelId(token, reservation));
             if (previousOwner != null && !previousOwner.equals(owner)) {
                 throw new IllegalArgumentException("Reconnect the YouTube channel that owns the preview");
@@ -108,7 +118,7 @@ public class PlaylistWorkflow {
         DailyQuotaBudget.WorkflowReservation reservation = null;
         try {
             token = tokens.accessFor(principal, true);
-            int reconcileCalls = previous != null && previous.createAttempted() ? 2 * MAX_PAGES : 0;
+            int reconcileCalls = previous != null && previous.createAttempted() ? 2 * limits.maxPages() : 0;
             int createCost = previous == null || !previous.createAttempted() ? WRITE_COST : 0;
             int alreadyAdded = previous == null ? 0 : previous.addedCount();
             int insertCost = WRITE_COST * (preview.videos().size() - alreadyAdded);
@@ -126,7 +136,13 @@ public class PlaylistWorkflow {
             throw failure;
         }
 
-        Progress progress = proposals.beginWrite(owner, reference);
+        Progress progress;
+        try {
+            progress = proposals.beginWrite(owner, reference);
+        } catch (RuntimeException failure) {
+            reservation.close();
+            throw failure;
+        }
         String stage = "CREATE_PLAYLIST";
         boolean inserting = false;
         try (var activeReservation = reservation) {
@@ -198,13 +214,13 @@ public class PlaylistWorkflow {
         }
     }
 
-    private static List<String> validatedIds(List<String> candidateIds) {
+    private List<String> validatedIds(List<String> candidateIds) {
         if (candidateIds == null || candidateIds.isEmpty()) {
             return List.of();
         }
-        if (candidateIds.size() > MAX_CANDIDATES
+        if (candidateIds.size() > limits.maxCandidates()
                 || candidateIds.stream().anyMatch(id -> id == null || !id.matches("[A-Za-z0-9_-]{11}"))) {
-            throw new IllegalArgumentException("Supply at most 50 valid YouTube video IDs");
+            throw new IllegalArgumentException("Supply at most " + limits.maxCandidates() + " valid YouTube video IDs");
         }
         return candidateIds.stream().distinct().toList();
     }
@@ -229,7 +245,7 @@ public class PlaylistWorkflow {
 
     private String findCreatedPlaylist(Reference reference, String token, DailyQuotaBudget.WorkflowReservation reservation) {
         var next = "";
-        for (int page = 0; page < MAX_PAGES; page++) {
+        for (int page = 0; page < limits.maxPages(); page++) {
             reservation.consume(1);
             JsonNode response = api.get("playlists", Map.of("part", "snippet", "mine", "true",
                     "maxResults", "50", "fields", "nextPageToken,items(id,snippet/description)",
@@ -249,7 +265,7 @@ public class PlaylistWorkflow {
                              DailyQuotaBudget.WorkflowReservation reservation) {
         var positions = new TreeMap<Integer, String>();
         String next = "";
-        for (int page = 0; page < MAX_PAGES; page++) {
+        for (int page = 0; page < limits.maxPages(); page++) {
             reservation.consume(1);
             JsonNode response = api.get("playlistItems", Map.of("part", "snippet", "playlistId", playlistId,
                     "maxResults", "50", "pageToken", next,

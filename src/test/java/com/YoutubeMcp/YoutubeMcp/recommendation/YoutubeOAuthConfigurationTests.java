@@ -96,6 +96,15 @@ class YoutubeOAuthConfigurationTests {
     }
 
     @Test
+    void googleBrowserSessionAloneCannotCallTheMcpEndpoint() throws Exception {
+        var registration = registrations.findByRegistrationId("google");
+        mvc.perform(post("/mcp").with(oauth2Login().clientRegistration(registration))
+                        .contentType("application/json")
+                        .content("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void logoutRequiresCsrfAndDeletesOnlyCurrentAccountsTokens() throws Exception {
         var registration = registrations.findByRegistrationId("google");
         var principal = oauth2Login().clientRegistration(registration).attributes(attrs -> attrs.put("sub", "account-a"));

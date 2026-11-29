@@ -24,13 +24,20 @@ final class McpBearerTokenFilter extends OncePerRequestFilter {
     }
 
     @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
+    @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String header = request.getHeader("Authorization");
         if (expectedToken.length > 0 && header != null && header.startsWith("Bearer ")) {
             byte[] supplied = header.substring(7).getBytes(StandardCharsets.UTF_8);
             if (MessageDigest.isEqual(expectedToken, supplied)) {
-                SecurityContextHolder.getContext().setAuthentication(McpClientAuthentication.authenticated());
+                var context = SecurityContextHolder.createEmptyContext();
+                context.setAuthentication(McpClientAuthentication.authenticated());
+                SecurityContextHolder.setContext(context);
             }
         }
         chain.doFilter(request, response);

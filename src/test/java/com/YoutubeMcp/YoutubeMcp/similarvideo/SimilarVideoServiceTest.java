@@ -229,7 +229,7 @@ class SimilarVideoServiceTest {
     @Test
     void aRequestTheBudgetCannotCoverIsRejectedBeforeAnyCall() {
         YouTubeProvider untouched = mock(YouTubeProvider.class);
-        QuotaTracker tight = new QuotaTracker(101, Clock.systemUTC()); // the whole request needs 102
+        QuotaTracker tight = new QuotaTracker(305, Clock.systemUTC()); // 306 covers the full workflow with retries
         SimilarVideoService s = service(untouched, tight, SimilarVideoService.RESPONSE_TIME_LIMIT);
 
         assertThat(failureCode(s.tryFindSimilar(SOURCE_ID, 10))).isEqualTo(ErrorCode.QUOTA_BUDGET_EXCEEDED);
@@ -239,7 +239,7 @@ class SimilarVideoServiceTest {
 
     @Test
     void exactlyEnoughBudgetIsEnough() {
-        SimilarVideoService s = service(provider, new QuotaTracker(102, Clock.systemUTC()),
+        SimilarVideoService s = service(provider, new QuotaTracker(306, Clock.systemUTC()),
                 SimilarVideoService.RESPONSE_TIME_LIMIT);
 
         assertThat(s.tryFindSimilar(SOURCE_ID, 10)).isInstanceOf(ServiceResult.Success.class);

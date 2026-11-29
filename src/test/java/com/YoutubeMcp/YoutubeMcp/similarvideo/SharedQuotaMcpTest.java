@@ -31,7 +31,7 @@ class SharedQuotaMcpTest extends SharedMcpEndpointSupport {
     void spendingQuotaInOneFeatureReducesSharedBalanceForAnother() throws Exception {
         try {
             Files.deleteIfExists(state.resolve("quota.properties"));
-            quota.charge(quota.remaining() - 150);
+            quota.charge(quota.remaining() - 350);
 
             McpSchema.CallToolResult first = call("find_similar_videos", Map.of("videoUrlOrId", "abcdEFGhi12"));
             assertThat(first.isError()).isFalse();
@@ -39,7 +39,7 @@ class SharedQuotaMcpTest extends SharedMcpEndpointSupport {
             McpSchema.ReadResourceResult quotaAfter =
                     mcp.readResource(new McpSchema.ReadResourceRequest("youtube://quota"));
             JsonNode quotaJson = JSON.readTree(((McpSchema.TextResourceContents) quotaAfter.contents().get(0)).text());
-            assertThat(quotaJson.get("remainingEstimate").asInt()).isEqualTo(48);
+            assertThat(quotaJson.get("remainingEstimate").asInt()).isEqualTo(248);
 
             int beforeOverBudget = youtube.requestCount();
             McpSchema.CallToolResult second = call("find_similar_channels",

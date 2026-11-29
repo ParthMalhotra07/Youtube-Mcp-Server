@@ -4,6 +4,7 @@ import java.net.http.HttpClient;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import com.YoutubeMcp.YoutubeMcp.WorkflowLimits;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,7 +32,8 @@ public class YoutubeReadConfiguration {
     }
 
     @Bean
-    YoutubeAccountReader youtubeAccountReader(YoutubeApi api, YoutubeTokenSource tokens, DailyQuotaBudget budget) {
-        return new YoutubeAccountReader(api, tokens, budget);
+    YoutubeAccountReader youtubeAccountReader(YoutubeApi api, YoutubeTokenSource tokens, DailyQuotaBudget budget,
+                                               WorkflowLimits limits) {
+        return new YoutubeAccountReader(api, tokens, budget, limits);
     }
 }

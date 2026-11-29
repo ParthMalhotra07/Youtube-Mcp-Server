@@ -44,6 +44,14 @@ class ChannelInputParserTest {
     }
 
     @Test
+    void parsesUsernameUrlsAndInternationalHandles() {
+        assertThat(ChannelInputParser.parse("https://www.youtube.com/user/SomeUser/videos"))
+                .contains(new ChannelInputParser.ParsedInput.ByUsername("SomeUser"));
+        assertThat(ChannelInputParser.parse("https://www.youtube.com/@%E6%95%99%E5%AD%A6%E5%AE%A4"))
+                .contains(new ChannelInputParser.ParsedInput.ByHandle("@教学室"));
+    }
+
+    @Test
     void emptyInputReturnsEmpty() {
         assertThat(ChannelInputParser.parse(null)).isEmpty();
         assertThat(ChannelInputParser.parse("")).isEmpty();
@@ -53,7 +61,7 @@ class ChannelInputParserTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "https://www.youtube.com/c/SomeChannel",
-            "https://www.youtube.com/user/SomeUser",
+            "https://www.youtube.com/user/Bad%20Username",
             "https://www.youtube.com/CustomChannelName",
             "https://www.youtube.com/watch?v=abcdEFGhi12",
             "https://evil.com/channel/UCxxxxxxxxxxxxxxxxxxxxxx",

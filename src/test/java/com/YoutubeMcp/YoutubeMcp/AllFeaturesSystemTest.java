@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -46,8 +45,7 @@ import com.YoutubeMcp.YoutubeMcp.similarvideo.QuotaTracker;
  *
  * <p>It needs the team's shared MCP security, so it runs once the feature branches are merged and is
  * skipped on a single feature branch. Each feature's section skips itself if that feature's tool is not
- * on the server, so the same file works for any set of merged branches. Features with no
- * implementation on any branch are {@code @Disabled} with the reason, so the gap stays visible.
+ * on the server, so the same file works for any set of merged branches.
  *
  * <p>Account-based features are checked here only at the boundary that needs no Google account (listed,
  * correct schema, refuses without a Google connection, never leaks secrets); their full behaviour with a
@@ -312,16 +310,6 @@ class AllFeaturesSystemTest {
         void neverCreatesAPlaylistWithoutAnApprovedProposal() {
             assertThat(call("create_confirmed_youtube_playlist",
                     Map.of("proposalId", "unknown-proposal", "revision", "1")).isError()).isTrue();
-        }
-    }
-
-    @Nested
-    @DisplayName("4.6 Educational video search and filtering (FR-28 to FR-33)")
-    @Disabled("FR-28 to FR-33 pending: no implementation on any branch yet; owner to be assigned by the team")
-    class EducationalSearch {
-
-        @Test
-        void pending() {
         }
     }
 

@@ -102,7 +102,9 @@ public class YoutubeOAuthConfiguration {
         }));
         http.addFilterBefore(new McpBearerTokenFilter(mcpToken), AnonymousAuthenticationFilter.class);
         http.authorizeHttpRequests(auth -> auth
-                .requestMatchers("/oauth2/**", "/login/**").permitAll().anyRequest().authenticated())
+                .requestMatchers("/mcp").hasRole("MCP_CLIENT")
+                .requestMatchers("/oauth2/**", "/login/**").permitAll()
+                .anyRequest().authenticated())
             .csrf(csrf -> csrf.ignoringRequestMatchers("/mcp"))
             .requestCache(cache -> cache.disable())
             .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(

@@ -1,5 +1,6 @@
 package com.YoutubeMcp.YoutubeMcp.recommendation;
 
+import com.YoutubeMcp.YoutubeMcp.WorkflowLimits;
 import java.nio.file.Path;
 import java.time.Clock;
 import org.junit.jupiter.api.Test;
@@ -94,6 +95,22 @@ class YoutubeAccountReaderTests {
         assertEquals(1, result.items().size()); // Duplicate IDs are not repeated.
         verify(api, times(2)).get(eq("videos"), anyMap(), anyString());
         verify(api).get(eq("videos"), argThat(params -> "next".equals(params.get("pageToken"))), anyString());
+    }
+
+    @Test
+    void deploymentLimitsControlPageSizeAndQuotaPreflight() {
+        when(tokens.accessToken()).thenReturn("synthetic-token");
+        var budget = new DailyQuotaBudget(1, directory.resolve("quota.properties"), Clock.systemUTC());
+        var reader = new YoutubeAccountReader(api, tokens, budget, new WorkflowLimits(3, 1));
+        when(api.get(eq("videos"), anyMap(), anyString()))
+                .thenReturn(json("{\"items\":[" + VIDEO + "],\"nextPageToken\":\"next\"}"));
+
+        var result = reader.likedVideos(RecommendationRequest.defaults());
+
+        assertEquals(SourceData.Status.PARTIAL, result.status());
+        verify(api).get(eq("videos"), argThat(params -> "3".equals(params.get("maxResults"))
+                && !params.containsKey("pageToken")), anyString());
+        verifyNoMoreInteractions(api);
     }
 
     @Test

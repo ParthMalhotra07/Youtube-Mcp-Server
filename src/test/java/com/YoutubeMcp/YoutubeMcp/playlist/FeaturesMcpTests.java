@@ -20,6 +20,7 @@ import com.YoutubeMcp.YoutubeMcp.recommendation.GoogleYoutubeTokenSource;
 import com.YoutubeMcp.YoutubeMcp.recommendation.RecommendationException;
 import com.YoutubeMcp.YoutubeMcp.recommendation.RecommendationException.Code;
 import com.YoutubeMcp.YoutubeMcp.recommendation.YoutubeApi;
+import com.YoutubeMcp.YoutubeMcp.similarvideo.FixtureYouTubeConfiguration;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -60,6 +62,7 @@ import tools.jackson.databind.json.JsonMapper;
         "YOUTUBE_MCP_TOKEN=synthetic-mcp-bearer"
 })
 @AutoConfigureMockMvc
+@Import(FixtureYouTubeConfiguration.class)
 @ActiveProfiles("youtube")
 class FeaturesMcpTests {
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -161,6 +164,47 @@ class FeaturesMcpTests {
         assertThat(call("create_confirmed_youtube_playlist", oldReference).isError()).isTrue();
         assertThat(call("create_confirmed_youtube_playlist", reference(revised)).isError()).isTrue();
         verify(api, never()).post(anyString(), anyMap(), anyString(), anyMap());
+    }
+
+    @Test
+    void videoToPlaylistUsesRankedCandidatesAndRequiresBrowserApproval() throws Exception {
+        var discovery = result(call("find_similar_videos", Map.of("videoUrlOrId", "abcdEFGhi12")));
+        assertThat(discovery.path("status").asString()).isEqualTo("success");
+        assertThat(discovery.path("source").path("title").asString()).isNotBlank();
+        var candidates = discovery.path("items").values().stream()
+                .map(item -> item.path("videoId").asString()).toList();
+        assertThat(candidates).contains("aaaaaaaaaaa");
+
+        when(api.get(eq("channels"), anyMap(), eq(SESSION_TOKEN)))
+                .thenReturn(json("{\"items\":[{\"id\":\"UC_example\"}]}"));
+        when(api.get(eq("videos"), anyMap(), eq(SESSION_TOKEN))).thenReturn(json("""
+                {"items":[{"id":"aaaaaaaaaaa","snippet":{"title":"Seed topic practice","defaultAudioLanguage":"en"},
+                           "contentDetails":{"duration":"PT2M"}},
+                          {"id":"ccccccccccc","snippet":{"title":"Audio language unknown"},
+                           "contentDetails":{"duration":"PT1M"}}]}
+                """));
+        when(api.post(eq("playlists"), anyMap(), eq(SESSION_TOKEN), anyMap()))
+                .thenReturn(json("{\"id\":\"PL_example\"}"));
+        when(api.post(eq("playlistItems"), anyMap(), eq(SESSION_TOKEN), anyMap()))
+                .thenReturn(json("{\"id\":\"item-a\"}"));
+
+        var arguments = new java.util.HashMap<>(request("Seed topic"));
+        arguments.put("candidateIds", candidates);
+        var proposal = result(call("propose_youtube_playlist", arguments));
+        var preview = proposal.path("proposal").path("preview");
+        assertThat(preview.path("videos").size()).isEqualTo(1);
+        assertThat(preview.path("videos").get(0).path("videoId").asString()).isEqualTo("aaaaaaaaaaa");
+        assertThat(preview.path("totalDurationSeconds").asInt()).isEqualTo(120);
+        assertThat(preview.path("shortfallSeconds").asInt()).isEqualTo(60);
+        verify(api, never()).get(eq("search"), anyMap(), anyString());
+        assertThat(call("create_confirmed_youtube_playlist", reference(proposal)).isError()).isTrue();
+        verify(api, never()).post(anyString(), anyMap(), anyString(), anyMap());
+
+        approve(proposal);
+        var created = result(call("create_confirmed_youtube_playlist", reference(proposal)));
+        assertThat(created.path("status").asString()).isEqualTo("COMPLETE");
+        assertThat(created.path("playlistUrl").asString()).isEqualTo(PLAYLIST_URL);
+        verify(api, times(1)).post(eq("playlistItems"), anyMap(), eq(SESSION_TOKEN), anyMap());
     }
 
     @Test

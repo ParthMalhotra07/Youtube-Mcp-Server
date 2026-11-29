@@ -15,9 +15,10 @@ import java.util.regex.Pattern;
  *   <li>Bare {@code @handle}: {@code @SomeChannel}
  *   <li>Canonical URL: {@code https://www.youtube.com/channel/UC...}
  *   <li>Handle URL: {@code https://www.youtube.com/@SomeChannel}
+ *   <li>Legacy username URL: {@code https://www.youtube.com/user/SomeUser}
  * </ul>
  *
- * <p>Custom {@code /c/}, {@code /user/}, or legacy vanity URLs cannot be resolved through the
+ * <p>Custom {@code /c/} and bare vanity URLs cannot be resolved through the
  * official YouTube Data API v3 and fail with a clear message asking for a handle or canonical URL.
  */
 public final class ChannelInputParser {
@@ -25,7 +26,8 @@ public final class ChannelInputParser {
     /** YouTube channel IDs start with "UC" and are 24 characters. */
     private static final Pattern CHANNEL_ID = Pattern.compile("UC[a-zA-Z0-9_-]{22}");
     /** Handle pattern: @ followed by 2..64 allowed characters. */
-    private static final Pattern HANDLE = Pattern.compile("@[a-zA-Z0-9._-]{2,64}");
+    private static final Pattern HANDLE = Pattern.compile("@[\\p{L}\\p{M}\\p{N}._·-]{2,64}");
+    private static final Pattern USERNAME = Pattern.compile("[A-Za-z0-9_-]{1,64}");
     private static final Set<String> SCHEMES = Set.of("http", "https");
     private static final Set<String> YOUTUBE_HOSTS =
             Set.of("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com");
@@ -38,6 +40,7 @@ public final class ChannelInputParser {
     public sealed interface ParsedInput {
         record ById(String channelId) implements ParsedInput {}
         record ByHandle(String handle) implements ParsedInput {}
+        record ByUsername(String username) implements ParsedInput {}
     }
 
     /** True if {@code candidate} is a well-formed 24-character YouTube channel ID. */
@@ -46,9 +49,9 @@ public final class ChannelInputParser {
     }
 
     /**
-     * Parses the input string into a channel ID or handle.
+     * Parses the input string into a channel ID, handle, or legacy username.
      *
-     * @return {@code Optional.empty()} if the input is null or blank; otherwise a parsed ID or handle
+     * @return {@code Optional.empty()} if the input is null or blank; otherwise a resolved input type
      * @throws ChannelInputException if the input is malformed or an unresolvable URL format
      */
     public static Optional<ParsedInput> parse(String input) {
@@ -103,6 +106,13 @@ public final class ChannelInputParser {
                 throw new ChannelInputException(ChannelErrorCode.INVALID_CHANNEL_ID);
             }
             return new ParsedInput.ById(segment);
+        }
+        if (path.startsWith("/user/")) {
+            String username = firstSegment(path.substring("/user/".length()));
+            if (!USERNAME.matcher(username).matches()) {
+                throw new ChannelInputException(ChannelErrorCode.UNSUPPORTED_URL);
+            }
+            return new ParsedInput.ByUsername(username);
         }
         if (path.startsWith("/@")) {
             String segment = firstSegment(path.substring(1)); // keeps leading '@'

@@ -50,6 +50,11 @@ public final class RetryingChannelProvider implements ChannelProvider {
     }
 
     @Override
+    public ChannelMetadata getChannelByUsername(String username) {
+        return withRetry(() -> delegate.getChannelByUsername(username));
+    }
+
+    @Override
     public List<String> searchChannelIds(String query, int maxResults) {
         return withRetry(() -> delegate.searchChannelIds(query, maxResults));
     }

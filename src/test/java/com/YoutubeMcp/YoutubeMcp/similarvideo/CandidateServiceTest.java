@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.YoutubeMcp.YoutubeMcp.WorkflowLimits;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -22,7 +23,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.ArgumentCaptor;
 
 class CandidateServiceTest {
 
@@ -49,6 +49,16 @@ class CandidateServiceTest {
 
     private static List<VideoMetadata> asVideos(List<String> ids) {
         return ids.stream().map(CandidateServiceTest::video).toList();
+    }
+
+    @Test
+    void honoursALowerDeploymentCandidateLimit() {
+        var boundedService = new CandidateService(provider, quota, new WorkflowLimits(3, 1));
+        when(provider.searchVideoIds(anyString(), anyInt())).thenReturn(List.of());
+
+        boundedService.findCandidates(video(SOURCE_ID), 25);
+
+        verify(provider).searchVideoIds(anyString(), eq(3));
     }
 
     @Test
@@ -178,18 +188,15 @@ class CandidateServiceTest {
     }
 
     @Test
-    void fetchesInBatchesOfFifty() {
+    void fetchesAtMostFiftyEvenIfTheProviderReturnsExtraIds() {
         List<String> ids = IntStream.range(0, 120).mapToObj(CandidateServiceTest::id).toList();
         when(provider.searchVideoIds(anyString(), anyInt())).thenReturn(ids);
         when(provider.getVideos(anyList())).thenAnswer(call -> asVideos(call.getArgument(0)));
 
         CandidateResult result = service.findCandidates(video(SOURCE_ID), 50);
 
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<String>> batches = ArgumentCaptor.forClass(List.class);
-        verify(provider, times(3)).getVideos(batches.capture());
-        assertThat(batches.getAllValues()).extracting(List::size).containsExactly(50, 50, 20);
-        assertThat(result.candidates()).hasSize(120);
+        verify(provider, times(1)).getVideos(ids.subList(0, 50));
+        assertThat(result.candidates()).hasSize(50);
     }
 
     @ParameterizedTest

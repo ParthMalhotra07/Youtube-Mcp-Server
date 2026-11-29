@@ -5,6 +5,7 @@ import com.YoutubeMcp.YoutubeMcp.similarvideo.QuotaBudgetExceededException;
 import com.YoutubeMcp.YoutubeMcp.similarvideo.QuotaTracker;
 import com.YoutubeMcp.YoutubeMcp.similarvideo.TextNormalizer;
 import java.time.Duration;
+import com.YoutubeMcp.YoutubeMcp.WorkflowLimits;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -31,7 +32,7 @@ import org.springframework.stereotype.Service;
  * <ol>
  *   <li>Parse and validate the input (channel ID, @handle, /channel/ URL, or /@handle URL).
  *   <li>Reserve the workflow's estimated quota upfront before the first YouTube call (NFR-03, TQ-6).
- *   <li>Resolve the seed channel via {@code channels.list} ({@code id} or {@code forHandle}).
+ *   <li>Resolve the seed channel via {@code channels.list} ({@code id}, {@code forHandle}, or {@code forUsername}).
  *   <li>Discover candidates via {@code search.list} ({@code type=channel}) and batch-fetch metadata
  *       via {@code channels.list}.
  *   <li>Score locally, exclude the seed, deduplicate candidates, break ties deterministically, and return.
@@ -51,23 +52,24 @@ public class SimilarChannelService implements DisposableBean {
 
     static final int MAX_RESULTS = 50;
     static final int DEFAULT_RESULTS = 10;
-    static final int MAX_CANDIDATES = 50;
     private static final int MAX_QUERY_TERMS = 6;
 
     private final ChannelProvider provider;
     private final QuotaTracker quota;
+    private final WorkflowLimits limits;
     private final Duration responseTimeLimit;
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
 
-    @Autowired
     public SimilarChannelService(ChannelProvider provider, QuotaTracker quota) {
-        this(provider, quota, RESPONSE_TIME_LIMIT);
+        this(provider, quota, WorkflowLimits.DEFAULT);
     }
 
-    SimilarChannelService(ChannelProvider provider, QuotaTracker quota, Duration responseTimeLimit) {
+    @Autowired
+    public SimilarChannelService(ChannelProvider provider, QuotaTracker quota, WorkflowLimits limits) {
         this.provider = provider;
         this.quota = quota;
-        this.responseTimeLimit = responseTimeLimit;
+        this.limits = limits;
+        this.responseTimeLimit = RESPONSE_TIME_LIMIT;
     }
 
     /** Safe entry point: never throws. Returns Success or Failure. */
@@ -107,11 +109,12 @@ public class SimilarChannelService implements DisposableBean {
         var parsed = ChannelInputParser.parse(channelInput)
                 .orElseThrow(() -> new ChannelInputException(ChannelErrorCode.EMPTY_INPUT));
 
-        int estimatedCost = ChannelQuotaEstimator.estimateSimilarChannelRequest(MAX_CANDIDATES);
-        try (var scope = quota.beginWorkflow(estimatedCost)) {
+        int singleAttemptCost = ChannelQuotaEstimator.estimateSimilarChannelRequest(limits.maxCandidates());
+        try (var scope = quota.beginWorkflow(singleAttemptCost * (1 + RetryingChannelProvider.MAX_RETRIES))) {
             ChannelMetadata seed = switch (parsed) {
                 case ChannelInputParser.ParsedInput.ById(String id) -> provider.getChannelById(id);
                 case ChannelInputParser.ParsedInput.ByHandle(String handle) -> provider.getChannelByHandle(handle);
+                case ChannelInputParser.ParsedInput.ByUsername(String username) -> provider.getChannelByUsername(username);
             };
 
             List<String> notices = new ArrayList<>();
@@ -124,9 +127,9 @@ public class SimilarChannelService implements DisposableBean {
                         SimilarChannelResult.UNTRUSTED_FIELDS, SimilarChannelResult.UNTRUSTED_CONTENT_NOTICE);
             }
 
-            Set<String> seen = new LinkedHashSet<>(provider.searchChannelIds(query, MAX_CANDIDATES));
+            Set<String> seen = new LinkedHashSet<>(provider.searchChannelIds(query, limits.maxCandidates()));
             seen.remove(seed.id());
-            List<String> uniqueIds = new ArrayList<>(seen);
+            List<String> uniqueIds = seen.stream().limit(limits.maxCandidates()).toList();
 
             if (uniqueIds.isEmpty()) {
                 notices.add("No candidate channels were found for this channel.");

@@ -65,7 +65,7 @@ class UnifiedQuotaAccountingTest {
     void spendingQuotaInDiscoveryReducesOAuthBalanceAndRejectsOverBudgetBeforeCall() {
         var clock = Clock.systemUTC();
         var stateFile = tempDir.resolve("quota.properties");
-        var sharedBudget = new DailyQuotaBudget(200, stateFile, clock);
+        var sharedBudget = new DailyQuotaBudget(307, stateFile, clock);
         var tracker = new QuotaTracker(sharedBudget);
 
         // Set up similar-channel discovery sharing the same QuotaTracker -> DailyQuotaBudget
@@ -98,10 +98,10 @@ class UnifiedQuotaAccountingTest {
         }
         channelServer.verify();
 
-        // 102 units spent -> 98 left in the shared budget
+        // 102 units spent -> 205 left in the shared budget
         assertThat(sharedBudget.usedToday()).isEqualTo(102);
-        assertThat(sharedBudget.remaining()).isEqualTo(98);
-        assertThat(tracker.remaining()).isEqualTo(98);
+        assertThat(sharedBudget.remaining()).isEqualTo(205);
+        assertThat(tracker.remaining()).isEqualTo(205);
 
         // Now OAuth recommendation workflow wants 210 units (9 source + 201 candidate) -> rejected before any call
         YoutubeApi api = mock(YoutubeApi.class);
@@ -120,9 +120,6 @@ class UnifiedQuotaAccountingTest {
     void spendingQuotaInOAuthReducesDiscoveryBalanceAndRejectsOverBudgetBeforeCall() {
         var clock = Clock.systemUTC();
         var stateFile = tempDir.resolve("quota.properties");
-        // Budget 215: recommendations uses 9 + 100 + 1 = 110 (actual calls, releasing unused 100 from search page 2)
-        //Wait: use 200 budget? Let's use 215 so recommend(210 upfront) passes, commits 104, leaves 111.
-        // Wait: 111 is enough for 102! Let's use 211 -> commits 104, leaves 107; or run readAll + search to leave < 102!
         var sharedBudget = new DailyQuotaBudget(210, stateFile, clock);
         var tracker = new QuotaTracker(sharedBudget);
 
@@ -148,12 +145,12 @@ class UnifiedQuotaAccountingTest {
         assertThat(sharedBudget.usedToday()).isEqualTo(204);
         assertThat(tracker.remaining()).isEqualTo(6);
 
-        // Now similar-video discovery (needs 102) AND similar-channel discovery (needs 102) MUST be rejected before any API call
+        // Now similar-video discovery (reserves 306) AND similar-channel discovery (reserves 306) MUST be rejected before any API call
         YouTubeProvider untouchedVideos = mock(YouTubeProvider.class);
         var videoService = new SimilarVideoService(
                 untouchedVideos, new CandidateService(untouchedVideos, tracker),
                 new SimilarityScorer(ScoringWeights.DEFAULT), tracker,
-                new SimilarityProperties(null, null, null, null, null, null));
+                new SimilarityProperties(null, null, null, null, null, null, null));
 
         ChannelProvider untouchedChannels = mock(ChannelProvider.class);
         var channelService = new SimilarChannelService(untouchedChannels, tracker);
@@ -212,16 +209,16 @@ class UnifiedQuotaAccountingTest {
         var videoService = new SimilarVideoService(
                 provider, new CandidateService(provider, tracker),
                 new SimilarityScorer(ScoringWeights.DEFAULT), tracker,
-                new SimilarityProperties(null, null, null, null, null, null));
+                new SimilarityProperties(null, null, null, null, null, null, null));
 
         try {
-            // First call: reserves 102 upfront, commits exactly 102 (no double-counting!), activeReservations returns to 0
+            // First call: reserves 306 upfront, commits exactly 102 (no double-counting!), activeReservations returns to 0
             assertThat(videoService.tryFindSimilar("abcdEFGhi12", 5)).isInstanceOf(ServiceResult.Success.class);
             assertThat(sharedBudget.usedToday()).isEqualTo(102);
             assertThat(sharedBudget.activeReservations()).isZero();
             assertThat(sharedBudget.remaining()).isEqualTo(898);
 
-            // Second call: cache hit -> reserves 102 upfront, 0 API calls made, releases 102 on close -> 0 extra charge!
+            // Second call: cache hit -> reserves 306 upfront, 0 API calls made, releases the full hold on close -> 0 extra charge!
             assertThat(videoService.tryFindSimilar("abcdEFGhi12", 5)).isInstanceOf(ServiceResult.Success.class);
             assertThat(sharedBudget.usedToday()).isEqualTo(102);
             assertThat(sharedBudget.activeReservations()).isZero();
