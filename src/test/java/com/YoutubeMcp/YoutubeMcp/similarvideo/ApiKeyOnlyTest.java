@@ -34,7 +34,7 @@ class ApiKeyOnlyTest {
     List<SyncToolSpecification> toolSpecs;
 
     private McpSchema.CallToolResult call(SyncToolSpecification tool, Map<String, Object> arguments) {
-        return tool.callHandler().apply(null, new McpSchema.CallToolRequest(tool.tool().name(), arguments));
+        return tool.callHandler().apply(null, McpSchema.CallToolRequest.builder(tool.tool().name()).arguments(arguments).build());
     }
 
     @Test

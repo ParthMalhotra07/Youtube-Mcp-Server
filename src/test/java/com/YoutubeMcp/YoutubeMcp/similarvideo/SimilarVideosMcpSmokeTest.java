@@ -28,9 +28,9 @@ import tools.jackson.databind.json.JsonMapper;
  * and calling it through the server's own tool handler works end to end with a mock YouTube provider
  * (TQ-5: no network, no quota).
  *
- * <p>It calls the registered handler, not the HTTP transport: the transport (Streamable HTTP with a
- * bearer token) comes from a teammate's branch, so a test over HTTP belongs in the Day 9 integration
- * tests, after that branch is merged.
+ * <p>It calls the registered handler, not the HTTP transport. The transport (Streamable HTTP with a
+ * bearer token) is shared by all tools and is tested over HTTP in {@link CrossFeatureHttpSecurityTest},
+ * {@link CrossFeatureNegativeTest} and the all-features system test.
  */
 @SpringBootTest(properties = "youtube.api-key=SYNTHETIC-TEST-KEY")
 class SimilarVideosMcpSmokeTest {
@@ -64,7 +64,7 @@ class SimilarVideosMcpSmokeTest {
     }
 
     private McpSchema.CallToolResult call(Map<String, Object> arguments) {
-        return tool().callHandler().apply(null, new McpSchema.CallToolRequest("find_similar_videos", arguments));
+        return tool().callHandler().apply(null, McpSchema.CallToolRequest.builder("find_similar_videos").arguments(arguments).build());
     }
 
     private static String text(McpSchema.CallToolResult result) {

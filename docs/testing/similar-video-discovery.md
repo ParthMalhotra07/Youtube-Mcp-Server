@@ -17,14 +17,15 @@ Scope: SRS FR-01 to FR-05 with the NFRs and business rules listed in the [featur
 
 Every test step was also checked by deliberately breaking the code in a scratch copy and confirming that tests failed.
 
-## Results on 2026-11-28
+## Results on 2026-11-29
 
 | Check | Result |
 | --- | --- |
-| `bash ./mvnw -B -ntp verify` with `YOUTUBE_API_KEY=test` | **674 tests**, all passing |
-| Line and branch coverage of the `similarvideo` package (JaCoCo 0.8.14, run separately) | 98.7 % of lines, 93.4 % of branches |
+| `bash ./mvnw -B -ntp verify` with `YOUTUBE_API_KEY=test` | **712 tests**: all pass, 9 skipped by design (eight HTTP tests run only when the team's bearer-token security setup is present, see below) |
+| Line and branch coverage of the `similarvideo` package (JaCoCo 0.8.14, run separately on 2026-11-28, before the last additions) | 98.7 % of lines, 93.4 % of branches |
 | Checkstyle 14.4.0 with `config/checkstyle.xml` from the team's CI | no findings |
-| Gitleaks 8.30.1 over all history with the team's `.gitleaksignore` | no leaks; three historical look-alike test values are listed in that file and no longer appear in the code |
+| Gitleaks 8.30.1 over all history and all remote branches with the team's `.gitleaksignore` | no leaks; the historical look-alike test values are listed in that file by commit (both the current and the earlier commit hash, since another branch still holds the earlier one) and no longer appear in the code |
+| GitHub CI on [PR #7](https://github.com/ParthMalhotra07/Youtube-Mcp-Server/pull/7) | passing |
 
 ## Not yet covered
 
