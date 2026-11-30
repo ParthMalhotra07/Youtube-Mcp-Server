@@ -1,0 +1,45 @@
+{
+  "items": [
+    {
+      "id": "UCcandidate0000000000001",
+      "snippet": {
+        "title": "AI for Everyone",
+        "description": "Practical machine learning tutorials and AI explainers.",
+        "defaultLanguage": "en",
+        "country": "US"
+      },
+      "topicDetails": {
+        "topicCategories": [
+          "https://en.wikipedia.org/wiki/Technology"
+        ]
+      },
+      "statistics": { "subscriberCount": "200000", "videoCount": "150" }
+    },
+    {
+      "id": "UCcandidate0000000000002",
+      "snippet": {
+        "title": "Data Science Weekly",
+        "description": "Weekly tutorials on data science and machine learning.",
+        "defaultLanguage": "en",
+        "country": "GB"
+      },
+      "topicDetails": {
+        "topicCategories": [
+          "https://en.wikipedia.org/wiki/Science"
+        ]
+      },
+      "statistics": { "subscriberCount": "80000", "videoCount": "90" }
+    },
+    {
+      "id": "UCcandidate0000000000003",
+      "snippet": {
+        "title": "Cooking With Maria",
+        "description": "Delicious recipes from around the world.",
+        "defaultLanguage": "es",
+        "country": "MX"
+      },
+      "topicDetails": { "topicCategories": [] },
+      "statistics": { "subscriberCount": "1000000", "videoCount": "500" }
+    }
+  ]
+}

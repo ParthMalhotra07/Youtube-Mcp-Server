@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "id": { "channelId": "UCcandidate0000000000001" },
+      "kind": "youtube#searchResult"
+    },
+    {
+      "id": { "channelId": "UCcandidate0000000000002" },
+      "kind": "youtube#searchResult"
+    },
+    {
+      "id": { "channelId": "UCcandidate0000000000003" },
+      "kind": "youtube#searchResult"
+    }
+  ]
+}

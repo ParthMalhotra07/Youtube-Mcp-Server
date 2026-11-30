@@ -1,0 +1,13 @@
+{
+  "error": {
+    "code": 400,
+    "message": "Invalid value.",
+    "errors": [
+      {
+        "message": "Invalid value.",
+        "domain": "global",
+        "reason": "badRequest"
+      }
+    ]
+  }
+}
