@@ -15,6 +15,6 @@ The course SDLC handout assigns ownership through Git history and requires a lin
 - **Query.** Follow the requirement ID from [[index]] into a project note, its source material and implementation evidence. State which links are pending.
 - **Review.** Log workflow runs in [[log]]. Review vault edits through PRs. Record significant AI sessions and a short review at the end of each stage. Add a link to a distilled note in each ADR and project skill.
 
-The SDLC handout calls for ten Stage 1 research notes. The team SRS §6.2 sets a lower threshold. Track against ten and retain each member's own authorship in the commit history.
+The SDLC handout calls for ten Stage 1 research notes. The team SRS §6.2 sets a lower threshold. This repo now contains ten notes typed as research; four were added as AI-assisted drafts on 2026-11-30. Track against ten and retain each member's own authorship in the commit history. The drafts still need team review, and SB-6 still requires each member's contribution to appear under that member's authorship in Git history.
 
 Sources: course *AI-Assisted SDLC and Workflow*, §§1, 2, 4–7, and *Software Requirements Specification*, §§4.5 and 6.2.

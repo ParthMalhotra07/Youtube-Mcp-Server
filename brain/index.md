@@ -19,4 +19,9 @@ Open `brain/` as an Obsidian vault and start here. Use the same folders in a Mar
 - [[projects/similar-channels-resources-quota|Similar channels, MCP resources, and unified quota]] links assignment FR-2, SRS FR-01/FR-02, and NFR-03/TQ-6 to implementation and verification.
 - [[areas/knowledge-base-maintenance|Knowledge base maintenance]] explains note intake, refinement and evidence-based queries.
 - [[resources/local-verification-and-ci|Local verification and CI]] describes the offline checks and the separate live smoke run.
+- [[resources/youtube-provider-boundaries|YouTube provider boundaries]] distills the external API boundary and isolated test approach.
+- [[resources/youtube-candidate-discovery|YouTube candidate discovery]] records the search strategy and its limits.
+- [[resources/metadata-similarity-signals|Metadata similarity signals]] explains scoring and missing-data handling.
+- [[resources/cache-retry-quota-ordering|Cache, retry, and quota ordering]] records the quota-critical wrapper sequence.
+- [[projects/stage-2-design-review|Stage 2 review]] and [[projects/stage-3-testing-ci-review|Stage 3 review]] record the design and testing/CI lessons. Stage 4 remains open pending live evidence.
 - [[schema|Note format]] and [[log|Run log]] record the vault conventions and completed runs.

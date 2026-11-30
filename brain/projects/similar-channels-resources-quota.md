@@ -2,6 +2,7 @@
 title: Similar channels, read-only MCP resources, and unified quota accounting
 requirements: [FR-01, FR-02, FR-03, NFR-02, NFR-03, NFR-06, NFR-07, TQ-6, BR-01, BR-03]
 type: project
+author: "Codex (AI-assisted draft; team review required)"
 date: 2026-11-29
 ---
 
