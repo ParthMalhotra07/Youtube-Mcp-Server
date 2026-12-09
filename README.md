@@ -17,7 +17,7 @@ Each call uses about 102 units of the daily YouTube quota; repeated calls are ca
 
 ## Full execution (all features, after the feature branches are merged)
 
-All tools are served together at `http://127.0.0.1:8081/mcp` (Streamable HTTP), protected by a per-run bearer token.
+The MCP server is available at `http://127.0.0.1:8081/mcp` over Streamable HTTP and uses a per-run bearer token.
 
 1. Set `YOUTUBE_API_KEY` in your environment first: the similar-video tool needs it and the server does not start without it. The team's launcher does not set it.
 2. Create a Google OAuth web client for the account-based features (recommendations, engagement, playlists).
