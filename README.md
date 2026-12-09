@@ -13,6 +13,8 @@ Discover similar videos and channels, get account-based recommendations, analyse
 
 ## Run locally
 
+The MCP server is available at `http://127.0.0.1:8081/mcp` over Streamable HTTP and uses a per-run bearer token.
+
 Run `bash scripts/local-check.sh` on macOS/Linux or `powershell -ExecutionPolicy Bypass -File .\scripts\local-check.ps1` on Windows to build, test, start the server, and fetch its health status with a synthetic API key. Use Java 21.
 
 For live public discovery, enable YouTube Data API v3 in the team's Google Cloud project, restrict its API key to that API, and set `YOUTUBE_API_KEY` privately in your environment. Start with `bash ./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.address=127.0.0.1` and connect a Streamable HTTP MCP client to `http://localhost:8080/mcp`.
